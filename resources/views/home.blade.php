@@ -54,7 +54,7 @@
         : [
             ['label' => $tHome('shop_women'), 'link' => route('categories.show', 'women')],
             ['label' => $tHome('shop_men'), 'link' => route('categories.show', 'men')],
-            ['label' => $tHome('view_offers'), 'link' => route('categories.show', 'offers')],
+            ['label' => $tHome('view_offers'), 'link' => route('offers.index')],
         ];
     $heroCards = array_slice(data_get($hero, 'extra_data.image_cards', []), 0, 3);
     $heroTrustLine = data_get($hero, 'extra_data.trust_line', 'Easy returns • Secure checkout • Fast delivery');

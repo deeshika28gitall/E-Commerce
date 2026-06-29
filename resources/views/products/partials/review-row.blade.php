@@ -1,7 +1,7 @@
 @php
     $reviewRowClass = trim('review-row ' . ($rowClass ?? ''));
     $reviewRating = (int) ($review->rating ?? 0);
-    $reviewDate = optional($review->approved_at ?? $review->created_at)->format('d M Y');
+    $reviewDate = ist_datetime($review->approved_at ?? $review->created_at);
     $displayMediaItems = collect($review->display_media_items ?? []);
 @endphp
 

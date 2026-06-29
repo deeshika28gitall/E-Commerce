@@ -4,17 +4,18 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ trim($__env->yieldContent('page_title', config('app.name', 'Aaranya') . ' | Premium Indian Fashion')) }}</title>
+    <title>{{ trim($__env->yieldContent('page_title', ($company->company_name ?? config('app.name', 'Aaranya')) . ' | ' . ($company->brand_tagline ?? 'Premium Indian Fashion'))) }}</title>
     <meta name="description" content="{{ trim($__env->yieldContent('meta_description', 'Shop premium Indian fashion for men and women, from festive wear to new arrivals and best sellers.')) }}">
     <meta name="keywords" content="{{ trim($__env->yieldContent('meta_keywords', 'Indian fashion, women fashion, men fashion, ethnic wear, festive wear, premium clothing')) }}">
     <meta name="robots" content="{{ trim($__env->yieldContent('meta_robots', 'index,follow')) }}">
     <meta property="og:type" content="website">
-    <meta property="og:site_name" content="{{ config('app.name', 'Aaranya') }}">
-    <meta property="og:title" content="{{ trim($__env->yieldContent('og_title', config('app.name', 'Aaranya') . ' | Premium Indian Fashion')) }}">
+    <meta property="og:site_name" content="{{ $company->company_name ?? config('app.name', 'Aaranya') }}">
+    <meta property="og:title" content="{{ trim($__env->yieldContent('og_title', ($company->company_name ?? config('app.name', 'Aaranya')) . ' | ' . ($company->brand_tagline ?? 'Premium Indian Fashion'))) }}">
     <meta property="og:description" content="{{ trim($__env->yieldContent('og_description', 'Discover elevated everyday wear, festive edits, and premium fashion for every season.')) }}">
     <meta property="og:url" content="{{ url()->current() }}">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="{{ trim($__env->yieldContent('twitter_title', config('app.name', 'Aaranya') . ' | Premium Indian Fashion')) }}">
+    <meta name="twitter:title" content="{{ trim($__env->yieldContent('twitter_title', ($company->company_name ?? config('app.name', 'Aaranya')) . ' | ' . ($company->brand_tagline ?? 'Premium Indian Fashion'))) }}">
+    @include('partials.favicon')
     <meta name="twitter:description" content="{{ trim($__env->yieldContent('twitter_description', 'Discover elevated everyday wear, festive edits, and premium fashion for every season.')) }}">
     @stack('meta')
     <script>

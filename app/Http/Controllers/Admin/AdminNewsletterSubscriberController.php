@@ -45,8 +45,8 @@ class AdminNewsletterSubscriberController extends Controller
                             $subscriber->id,
                             $subscriber->email,
                             $subscriber->status,
-                            $subscriber->subscribed_at?->format('Y-m-d H:i:s'),
-                            $subscriber->created_at?->format('Y-m-d H:i:s'),
+                            ist_datetime($subscriber->subscribed_at),
+                            ist_datetime($subscriber->created_at),
                         ]);
                     }
                 });

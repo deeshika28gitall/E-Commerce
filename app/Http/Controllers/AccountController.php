@@ -6,8 +6,10 @@ use App\Models\Address;
 use App\Models\Order;
 use App\Models\ProductVariant;
 use App\Services\CartService;
+use App\Services\InventoryService;
 use App\Services\InvoicePdfService;
-use App\Services\OrderNotificationService;
+use App\Services\OrderCancellationService;
+use App\Services\ReturnEligibilityService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -15,18 +17,64 @@ use Illuminate\View\View;
 
 class AccountController extends Controller
 {
+    public function dashboard(): View
+    {
+        $user = auth()->user();
+        $orders = $user->orders();
+
+        return view('account.dashboard', [
+            'stats' => [
+                'total_orders' => (clone $orders)->count(),
+                'pending_orders' => (clone $orders)->where('order_status', Order::STATUS_PENDING)->count(),
+                'delivered_orders' => (clone $orders)->whereIn('order_status', [
+                    Order::STATUS_DELIVERED,
+                    Order::STATUS_COMPLETED,
+                ])->count(),
+                'wishlist_items' => $user->wishlistItems()->count(),
+                'saved_addresses' => $user->addresses()->count(),
+            ],
+            'recentOrders' => $user->orders()
+                ->withCount('items')
+                ->latest()
+                ->limit(4)
+                ->get(),
+        ]);
+    }
+
     public function profile(): View
     {
         return view('account.profile');
     }
 
-    public function orders(): View
+    public function orders(ReturnEligibilityService $returnEligibility): View
     {
+        $orders = auth()->user()
+            ->orders()
+            ->with(['items.returnItems.returnRequest'])
+            ->withCount('items')
+            ->latest()
+            ->paginate(10)
+            ->withQueryString();
+
         return view('account.orders', [
+            'orders' => $orders,
+            'returnEligibility' => $orders->getCollection()
+                ->mapWithKeys(fn (Order $order) => [$order->id => [
+                    'eligible' => $returnEligibility->orderEligible($order) && $returnEligibility->eligibleItems($order)->isNotEmpty(),
+                    'message' => $this->returnEligibilityMessage($order, $returnEligibility),
+                ]])
+                ->all(),
+        ]);
+    }
+
+    public function trackOrder(Request $request): View
+    {
+        return view('account.track-order', [
             'orders' => auth()->user()
                 ->orders()
+                ->with(['address', 'items', 'shippingHistories'])
                 ->latest()
-                ->paginate(10)
+                ->paginate(8)
                 ->withQueryString(),
         ]);
     }
@@ -84,14 +132,17 @@ class AccountController extends Controller
             ->with('cart_success', 'Delivery address updated.');
     }
 
-    public function showOrder(Order $order): View
+    public function showOrder(Order $order, ReturnEligibilityService $returnEligibility): View
     {
         abort_unless((int) $order->user_id === auth()->id(), 403);
 
-        $order->load(['address', 'items.product', 'items.variant']);
+        $order->load(['address', 'items.product', 'items.variant', 'items.returnItems.returnRequest', 'shippingHistories', 'latestCancellation']);
+        $eligibleItems = $returnEligibility->eligibleItems($order);
 
         return view('account.order-show', [
             'order' => $order,
+            'canRequestReturn' => $returnEligibility->orderEligible($order) && $eligibleItems->isNotEmpty(),
+            'returnUnavailableMessage' => $this->returnEligibilityMessage($order, $returnEligibility),
         ]);
     }
 
@@ -105,7 +156,7 @@ class AccountController extends Controller
         ]);
     }
 
-    public function reorder(Order $order, CartService $cart): RedirectResponse
+    public function reorder(Order $order, CartService $cart, InventoryService $inventory): RedirectResponse
     {
         abort_unless((int) $order->user_id === auth()->id(), 403);
 
@@ -116,12 +167,13 @@ class AccountController extends Controller
         foreach ($order->items as $item) {
             $variant = $item->variant;
 
-            if (! $variant || ! $variant->product || ! $variant->is_active || $variant->product->status !== 'active' || (int) $variant->stock_quantity < 1) {
+            if (! $variant || ! $variant->product || ! $variant->isPurchasable()) {
                 $skipped++;
                 continue;
             }
 
-            $cart->add($variant, min((int) $item->quantity, (int) $variant->stock_quantity));
+            $availableStock = $inventory->availableStock($variant);
+            $cart->add($variant, $availableStock === PHP_INT_MAX ? (int) $item->quantity : min((int) $item->quantity, $availableStock));
             $added++;
         }
 
@@ -140,22 +192,25 @@ class AccountController extends Controller
             ->with('cart_success', $message);
     }
 
-    public function cancelOrder(Order $order, OrderNotificationService $notifications): RedirectResponse
+    public function cancelOrder(Request $request, Order $order, OrderCancellationService $cancellations): RedirectResponse
     {
         abort_unless((int) $order->user_id === auth()->id(), 403);
 
-        if (! $order->canBeCancelled()) {
-            return back()->with('cart_warning', 'This order can no longer be cancelled.');
-        }
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'max:191'],
+            'other_reason' => ['required_if:reason,Other', 'nullable', 'string', 'max:1000'],
+            'customer_note' => ['nullable', 'string', 'max:1000'],
+            'confirm_cancellation' => ['accepted'],
+        ]);
 
-        $order->forceFill([
-            'order_status' => Order::STATUS_CANCELLED,
-            'cancelled_at' => now(),
-        ])->save();
+        $cancellation = $cancellations->request($order, $validated, (int) auth()->id());
 
-        $notifications->send($order->fresh(['address', 'items']), 'cancelled');
-
-        return back()->with('cart_success', 'Your order has been cancelled.');
+        return back()->with(
+            $cancellation->status === \App\Models\OrderCancellation::STATUS_COMPLETED ? 'cart_success' : 'cart_warning',
+            $cancellation->status === \App\Models\OrderCancellation::STATUS_COMPLETED
+                ? 'Your order has been cancelled.'
+                : 'Your cancellation request has been sent for admin approval.'
+        );
     }
 
     private function validateAddress(Request $request): array
@@ -181,5 +236,22 @@ class AccountController extends Controller
             ->update(['is_default' => false]);
 
         $address->forceFill(['is_default' => true])->save();
+    }
+
+    private function returnEligibilityMessage(Order $order, ReturnEligibilityService $returnEligibility): string
+    {
+        if (! $order->isDelivered()) {
+            return 'Available after delivery';
+        }
+
+        if (! $returnEligibility->orderEligible($order)) {
+            return 'Return window closed';
+        }
+
+        if ($returnEligibility->eligibleItems($order)->isEmpty()) {
+            return 'No eligible items left';
+        }
+
+        return 'Eligible';
     }
 }

@@ -168,7 +168,6 @@
                                 <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
                                     <div>
                                         <label class="form-label mb-1">Extra data</label>
-                                        <p class="admin-field-help mb-0">Edit repeatable rows here. JSON is saved automatically behind the scenes.</p>
                                     </div>
                                 </div>
                                 <input type="hidden" name="extra_data_present" value="1">

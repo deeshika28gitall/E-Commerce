@@ -17,12 +17,8 @@ class SetLocale
             return $next($request);
         }
 
-        $locale = $request->session()->get(LanguagePreference::LOCALE_SESSION_KEY);
-
-        if (! is_string($locale) || $locale === '') {
-            $locale = LanguagePreference::locale();
-            $request->session()->put(LanguagePreference::LOCALE_SESSION_KEY, $locale);
-        }
+        $locale = LanguagePreference::locale();
+        $request->session()->put(LanguagePreference::LOCALE_SESSION_KEY, $locale);
 
         App::setLocale($locale);
 

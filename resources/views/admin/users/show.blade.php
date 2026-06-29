@@ -46,11 +46,11 @@
         </article>
         <article class="admin-detail-card">
             <span class="admin-detail-label">Created</span>
-            <strong class="admin-detail-value">{{ $user->created_at?->format('d M Y, h:i A') }}</strong>
+            <strong class="admin-detail-value">{{ ist_datetime($user->created_at) }}</strong>
         </article>
         <article class="admin-detail-card">
             <span class="admin-detail-label">Updated</span>
-            <strong class="admin-detail-value">{{ $user->updated_at?->format('d M Y, h:i A') }}</strong>
+            <strong class="admin-detail-value">{{ ist_datetime($user->updated_at) }}</strong>
         </article>
     </div>
 </section>

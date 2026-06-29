@@ -12,9 +12,13 @@
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px; background:#fffaf6; border:1px solid #eadbd0; border-radius:24px; overflow:hidden;">
                     <tr>
                         <td style="padding:28px 30px 18px; background:linear-gradient(135deg,#3b2617,#8a4b22); color:#ffffff;">
-                            <div style="display:inline-block; width:42px; height:42px; line-height:42px; text-align:center; border-radius:14px; background:#b76635; font-weight:800; font-size:22px;">A</div>
-                            <div style="margin-top:14px; font-size:24px; font-weight:800; letter-spacing:0.02em;">Aaranya Fashion Studio</div>
-                            <div style="margin-top:5px; color:#f4d8c8; font-size:12px; letter-spacing:0.18em; text-transform:uppercase;">Premium Indian Fashion</div>
+                            @if (($company ?? null)?->logoUrl())
+                                <img src="{{ $company->logoUrl() }}" alt="{{ $company->company_name }} logo" style="max-height:42px;">
+                            @else
+                                <div style="display:inline-block; width:42px; height:42px; line-height:42px; text-align:center; border-radius:14px; background:#b76635; font-weight:800; font-size:22px;">{{ strtoupper(substr($company->company_name ?? config('app.name', 'Aaranya'), 0, 1)) }}</div>
+                            @endif
+                            <div style="margin-top:14px; font-size:24px; font-weight:800; letter-spacing:0.02em;">{{ $company->company_name ?? config('app.name', 'Aaranya') }}</div>
+                            <div style="margin-top:5px; color:#f4d8c8; font-size:12px; letter-spacing:0.18em; text-transform:uppercase;">{{ $company->brand_tagline ?? 'Premium Indian Fashion' }}</div>
                         </td>
                     </tr>
                     <tr>
@@ -32,9 +36,9 @@
                     </tr>
                     <tr>
                         <td style="padding:20px 30px; border-top:1px solid #eadbd0; color:#7c6a5f; font-size:12px; line-height:1.6;">
-                            You are receiving this email because you subscribed to Aaranya updates.
+                            You are receiving this email because you subscribed to {{ $company->company_name ?? config('app.name', 'Aaranya') }} updates.
                             <br>
-                            Aaranya Fashion Studio
+                            {{ $company->company_name ?? config('app.name', 'Aaranya') }}
                         </td>
                     </tr>
                 </table>

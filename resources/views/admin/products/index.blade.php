@@ -78,7 +78,7 @@
                         <td>{{ $product->sale_price ? '₹'.number_format((float) $product->sale_price, 2) : '-' }}</td>
                         <td>{{ $product->stock }}</td>
                         <td><span class="admin-badge">{{ ucfirst($product->status) }}</span></td>
-                        <td>{{ $product->created_at?->format('d M Y') }}</td>
+                        <td>{{ ist_datetime($product->created_at) }}</td>
                         <td>
                             @include('admin.partials.action-icons', [
                                 'label' => 'Product actions',

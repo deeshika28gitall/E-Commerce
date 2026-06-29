@@ -38,7 +38,7 @@
         </article>
         <article class="admin-detail-card">
             <span class="admin-detail-label">Created</span>
-            <strong class="admin-detail-value">{{ $category->created_at?->format('d M Y, h:i A') }}</strong>
+            <strong class="admin-detail-value">{{ ist_datetime($category->created_at) }}</strong>
         </article>
         <article class="admin-detail-card admin-detail-span-2">
             <span class="admin-detail-label">Description</span>

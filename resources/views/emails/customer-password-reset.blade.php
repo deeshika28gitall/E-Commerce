@@ -23,7 +23,7 @@
                     <tr>
                         <td style="padding:0 32px 10px 32px;">
                             <p style="margin:0;font-size:15px;line-height:1.7;color:#6e625a;">
-                                We received a request to reset the password for your Aaranya account. Click the button below to choose a new password.
+                                We received a request to reset the password for your {{ $siteName }} account. Click the button below to choose a new password.
                             </p>
                         </td>
                     </tr>

@@ -32,7 +32,7 @@ class PageCms
             ],
             'offers' => [
                 'label' => 'Offers Page CMS',
-                'preview' => route('categories.show', 'offers'),
+                'preview' => route('offers.index'),
             ],
             'search' => [
                 'label' => 'Search Page CMS',
@@ -72,7 +72,7 @@ class PageCms
                                 'ctas' => [
                                     ['label' => 'Shop Women', 'link' => '/categories/women'],
                                     ['label' => 'Shop Men', 'link' => '/categories/men'],
-                                    ['label' => 'View Offers', 'link' => '/categories/offers'],
+                                    ['label' => 'View Offers', 'link' => '/offers'],
                                 ],
                                 'trust_line' => 'Easy returns • Secure checkout • Fast delivery',
                                 'image_cards' => [
@@ -134,7 +134,7 @@ class PageCms
                             'title' => 'Best-value styles from the current catalog',
                             'short_description' => 'Deal-led picks surfaced directly from Products so the homepage stays in sync with the catalog.',
                             'button_text' => 'Shop offers',
-                            'button_link' => route('categories.show', 'offers'),
+                            'button_link' => route('offers.index'),
                         ],
                     ],
                     'festive_collection' => [
@@ -595,9 +595,9 @@ class PageCms
                     'support' => [
                         'label' => 'Support Text',
                         'defaults' => [
-                            'title' => 'Visit us',
-                            'short_description' => 'Designed for a premium Indian shopping experience with a product-first layout and clear seasonal edits.',
-                            'long_description' => 'Email: support@aaranya.test',
+                            'title' => 'Contact',
+                            'short_description' => 'Manage customer-facing business contact details in Settings > Company Information.',
+                            'long_description' => null,
                         ],
                     ],
                     'social_links' => [

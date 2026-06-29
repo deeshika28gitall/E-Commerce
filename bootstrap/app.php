@@ -1,6 +1,7 @@
 <?php
 
 use App\Foundation\Application as ECommerceApplication;
+use App\Console\Commands\ReleaseExpiredStockReservations;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\SetLocale;
 use Illuminate\Auth\AuthenticationException;
@@ -14,9 +15,17 @@ return ECommerceApplication::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+    ->withCommands([
+        ReleaseExpiredStockReservations::class,
+    ])
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'admin' => EnsureUserIsAdmin::class,
+        ]);
+
+        $middleware->validateCsrfTokens(except: [
+            'webhooks/stripe',
+            'webhooks/razorpay',
         ]);
 
         $middleware->web(append: [

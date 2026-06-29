@@ -28,7 +28,7 @@
         <div>
             <span class="section-kicker">{{ $tCheckout('checkout') }}</span>
             <h1 class="section-title mb-0">{{ $tCheckout('complete_your_order') }}</h1>
-            <p class="meta-note mb-0 mt-2">{{ $tCheckout('cash_on_delivery') }}</p>
+            <p class="meta-note mb-0 mt-2">Choose from the available payment methods configured by the store.</p>
         </div>
         <a href="{{ route('cart.index') }}" class="btn btn-outline-dark rounded-pill px-4">{{ $tCheckout('back_to_cart') }}</a>
     </div>
@@ -36,6 +36,15 @@
     @if ($errors->has('cart'))
         <div class="alert alert-danger">{{ $errors->first('cart') }}</div>
     @endif
+
+    <form id="checkout-coupon-apply-form" action="{{ route('checkout.coupon.apply') }}" method="POST">
+        @csrf
+        <input type="hidden" name="coupon_code" id="checkout-coupon-apply-value" value="{{ old('coupon_code', $couponQuote['code'] ?? $suggestedCouponCode ?? '') }}">
+    </form>
+    <form id="checkout-coupon-remove-form" action="{{ route('checkout.coupon.remove') }}" method="POST">
+        @csrf
+        @method('DELETE')
+    </form>
 
     <form action="{{ route('checkout.place-order') }}" method="POST" class="row g-4 align-items-start">
         @csrf
@@ -224,9 +233,82 @@
                     <span>{{ $tCheckout('subtotal') }}</span>
                     <strong>₹{{ number_format($subtotal, 0) }}</strong>
                 </div>
+                <div class="checkout-coupon-box my-3" data-checkout-coupons>
+                    <label class="form-label" for="checkout-coupon-code">Coupon code</label>
+                    <div class="checkout-coupon-row">
+                        <input
+                            id="checkout-coupon-code"
+                            class="form-control @error('coupon_code') is-invalid @enderror"
+                            value="{{ old('coupon_code', $couponQuote['code'] ?? $suggestedCouponCode ?? '') }}"
+                            placeholder="SUMMER20"
+                            data-checkout-coupon-input
+                        >
+                        <button type="button" class="btn btn-outline-dark rounded-pill" data-checkout-coupon-apply>Apply</button>
+                    </div>
+                    @error('coupon_code') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
+                    @if (! empty($couponQuote['code']) && ! $couponQuote['error'])
+                        <div class="checkout-coupon-applied">
+                            <span>{{ $couponQuote['code'] }} applied</span>
+                            <button type="button" data-checkout-coupon-remove>Remove</button>
+                        </div>
+                    @elseif ($suggestedCouponCode)
+                        <p class="meta-note small mb-0 mt-2">{{ $suggestedCouponCode }} is ready to apply.</p>
+                    @endif
+
+                    @if (! empty($couponOptions['best']))
+                        @php($bestCoupon = $couponOptions['best']['coupon'])
+                        <div class="checkout-best-coupon mt-3">
+                            <div>
+                                <span>Available Coupon</span>
+                                <strong>{{ $bestCoupon->normalizedCode() }} — {{ $bestCoupon->discount_text }}</strong>
+                            </div>
+                            <button type="button" data-checkout-coupon-code="{{ $bestCoupon->normalizedCode() }}">Apply</button>
+                        </div>
+                    @endif
+
+                    @if (($couponOptions['available'] ?? collect())->isNotEmpty() || ($couponOptions['near_misses'] ?? collect())->isNotEmpty())
+                        <details class="checkout-coupon-list mt-3">
+                            <summary>View all coupons</summary>
+                            <div class="checkout-coupon-list-body">
+                                @foreach ($couponOptions['available'] as $option)
+                                    @php($availableCoupon = $option['coupon'])
+                                    <article class="checkout-coupon-card">
+                                        <div>
+                                            <strong>{{ $availableCoupon->normalizedCode() }}</strong>
+                                            <span>{{ $availableCoupon->discount_text }}</span>
+                                            <small>
+                                                @if ($availableCoupon->minimum_order_amount)
+                                                    Min ₹{{ number_format((float) $availableCoupon->minimum_order_amount, 0) }}
+                                                @else
+                                                    No minimum
+                                                @endif
+                                                @if ($availableCoupon->end_date)
+                                                    · Expires {{ $availableCoupon->end_date->format('M d, Y') }}
+                                                @endif
+                                            </small>
+                                        </div>
+                                        <button type="button" data-checkout-coupon-code="{{ $availableCoupon->normalizedCode() }}">Apply</button>
+                                    </article>
+                                @endforeach
+
+                                @foreach ($couponOptions['near_misses'] as $nearMiss)
+                                    @php($lockedCoupon = $nearMiss['coupon'])
+                                    <article class="checkout-coupon-card is-locked">
+                                        <div>
+                                            <strong>{{ $lockedCoupon->normalizedCode() }}</strong>
+                                            <span>{{ $lockedCoupon->discount_text }}</span>
+                                            <small>Add ₹{{ number_format((float) $nearMiss['missing_amount'], 0) }} more to use this coupon.</small>
+                                        </div>
+                                        <button type="button" disabled>Apply</button>
+                                    </article>
+                                @endforeach
+                            </div>
+                        </details>
+                    @endif
+                </div>
                 <div class="cart-summary-row">
                     <span>{{ $tCheckout('discount') }}</span>
-                    <strong>₹{{ number_format($discountAmount, 0) }}</strong>
+                    <strong>-₹{{ number_format($discountAmount, 0) }}</strong>
                 </div>
                 <div class="cart-summary-row">
                     <span>{{ $tCheckout('shipping') }}</span>
@@ -238,8 +320,33 @@
                     <strong>₹{{ number_format($total, 0) }}</strong>
                 </div>
 
+                <div class="cart-summary-divider my-4"></div>
+                <div class="checkout-payment-methods">
+                    <span class="section-kicker">Payment method</span>
+                    @error('payment_method') <div class="alert alert-danger mt-2">{{ $message }}</div> @enderror
+                    <div class="d-grid gap-2 mt-3">
+                        @forelse ($paymentMethods as $method)
+                            <label class="checkout-payment-option">
+                                <input
+                                    type="radio"
+                                    name="payment_method"
+                                    value="{{ $method['provider'] }}"
+                                    @checked(old('payment_method', $paymentMethods->firstWhere('is_default', true)['provider'] ?? $paymentMethods->first()['provider'] ?? 'cod') === $method['provider'])
+                                    required
+                                >
+                                <span>
+                                    <strong>{{ $method['label'] }}</strong>
+                                    <small>{{ $method['provider'] === 'cod' ? 'Pay when your order is delivered.' : 'Secure online payment.' }}</small>
+                                </span>
+                            </label>
+                        @empty
+                            <div class="alert alert-warning mb-0">No payment method is currently available. Please contact support.</div>
+                        @endforelse
+                    </div>
+                </div>
+
                 <button type="submit" class="btn btn-brand btn-lg w-100 mt-4">{{ $tCheckout('place_order') }}</button>
-                <p class="small text-secondary mt-3 mb-0">{{ $tCheckout('payment_method') }}: {{ $tCheckout('cash_on_delivery') }}.</p>
+                <p class="small text-secondary mt-3 mb-0">Online gateways appear here only when enabled and fully configured by admin.</p>
             </aside>
         </div>
     </form>

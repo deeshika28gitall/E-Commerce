@@ -22,8 +22,8 @@
                 <input id="subscriber-search" name="search" value="{{ $search }}" placeholder="customer@example.com">
             </div>
             <div class="admin-form-actions align-self-end">
-                <button type="submit">Search</button>
-                <a class="admin-link-button" href="{{ route('admin.newsletter-subscribers.index') }}">Clear</a>
+                <button type="submit">Filter</button>
+                <a class="admin-link-button" href="{{ route('admin.newsletter-subscribers.index') }}">Reset</a>
             </div>
         </div>
     </form>
@@ -43,8 +43,8 @@
                     <tr>
                         <td><strong>{{ $subscriber->email }}</strong></td>
                         <td><span class="admin-badge {{ $subscriber->status === 'active' ? 'admin-badge-dark' : '' }}">{{ ucfirst($subscriber->status) }}</span></td>
-                        <td>{{ $subscriber->subscribed_at?->format('d M Y, h:i A') ?? '-' }}</td>
-                        <td>{{ $subscriber->created_at?->format('d M Y') }}</td>
+                        <td>{{ ist_datetime($subscriber->subscribed_at) }}</td>
+                        <td>{{ ist_datetime($subscriber->created_at) }}</td>
                     </tr>
                 @empty
                     <tr>

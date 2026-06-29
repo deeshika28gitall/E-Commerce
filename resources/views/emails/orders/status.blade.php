@@ -11,8 +11,11 @@
                 <table width="620" cellpadding="0" cellspacing="0" role="presentation" style="max-width:620px;width:100%;background:#fff;border:1px solid #eadbd1;border-radius:24px;overflow:hidden;">
                     <tr>
                         <td style="padding:28px 32px;background:#3f2418;color:#fff;">
-                            <div style="font-size:24px;font-weight:700;">Aaranya Fashion Studio</div>
-                            <div style="font-size:12px;letter-spacing:4px;text-transform:uppercase;margin-top:6px;">Premium Indian Fashion</div>
+                            @if (($company ?? null)?->logoUrl())
+                                <img src="{{ $company->logoUrl() }}" alt="{{ $company->company_name }} logo" style="max-height:42px;margin-bottom:12px;">
+                            @endif
+                            <div style="font-size:24px;font-weight:700;">{{ $company->company_name ?? config('app.name', 'Aaranya') }}</div>
+                            <div style="font-size:12px;letter-spacing:4px;text-transform:uppercase;margin-top:6px;">{{ $company->brand_tagline ?? 'Premium Indian Fashion' }}</div>
                         </td>
                     </tr>
                     <tr>
@@ -34,7 +37,9 @@
                                     <td align="right" style="padding-top:10px;font-size:14px;font-weight:700;">₹{{ number_format((float) $order->total_amount, 0) }}</td>
                                 </tr>
                             </table>
-                            <p style="margin:22px 0 0;font-size:13px;line-height:1.6;color:#7b6a60;">If you have questions, reply to this email or contact support@aaranya.test.</p>
+                            @if (($company ?? null)?->support_email)
+                                <p style="margin:22px 0 0;font-size:13px;line-height:1.6;color:#7b6a60;">If you have questions, reply to this email or contact {{ $company->support_email }}.</p>
+                            @endif
                         </td>
                     </tr>
                 </table>

@@ -1,19 +1,16 @@
-@extends('layouts.app')
+@extends('layouts.account')
 
 @section('page_title', 'Delivery Addresses | Aaranya Fashion')
 @section('meta_description', 'Manage saved delivery addresses for Aaranya checkout.')
 
-@section('content')
-<section class="container py-5 account-address-page">
-    <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
-        <div>
-            <span class="section-kicker">Account</span>
-            <h1 class="section-title mb-0">Delivery addresses</h1>
-            <p class="meta-note mb-0 mt-2">Choose where future orders should be delivered.</p>
-        </div>
-        <a href="{{ route('checkout.show') }}" class="btn btn-outline-dark rounded-pill px-4">Back to checkout</a>
-    </div>
+@section('account_title', 'Delivery Addresses')
+@section('account_description', 'Choose where future orders should be delivered.')
+@section('account_actions')
+    <a href="{{ route('checkout.show') }}" class="btn btn-outline-dark rounded-pill px-4">Back to checkout</a>
+@endsection
 
+@section('account_content')
+<div class="account-address-page">
     <div class="row g-4">
         <div class="col-lg-5">
             <article class="soft-card p-4 p-lg-5 h-100">
@@ -80,5 +77,5 @@
             </div>
         </div>
     @endif
-</section>
+</div>
 @endsection

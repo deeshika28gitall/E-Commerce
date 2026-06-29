@@ -30,7 +30,7 @@
                         <td>{{ $user->email }}</td>
                         <td>{{ $user->mobile ?? 'Not added' }}</td>
                         <td><span class="admin-badge {{ $user->is_admin ? 'admin-badge-dark' : '' }}">{{ $user->is_admin ? 'Admin' : 'Customer' }}</span></td>
-                        <td>{{ $user->created_at?->format('d M Y') }}</td>
+                        <td>{{ ist_datetime($user->created_at) }}</td>
                         <td>
                             @include('admin.partials.action-icons', [
                                 'label' => 'User actions',

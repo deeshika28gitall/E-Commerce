@@ -15,8 +15,13 @@ class ProductVariant extends Model
         'color_code',
         'size_label',
         'stock_quantity',
+        'low_stock_threshold',
+        'track_inventory',
+        'allow_backorder',
+        'is_out_of_stock',
         'price_adjustment',
         'sku',
+        'barcode',
         'main_image',
         'gallery_images',
         'is_active',
@@ -27,6 +32,10 @@ class ProductVariant extends Model
     {
         return [
             'stock_quantity' => 'integer',
+            'low_stock_threshold' => 'integer',
+            'track_inventory' => 'boolean',
+            'allow_backorder' => 'boolean',
+            'is_out_of_stock' => 'boolean',
             'price_adjustment' => 'decimal:2',
             'gallery_images' => 'array',
             'is_active' => 'boolean',
@@ -44,11 +53,45 @@ class ProductVariant extends Model
         return $this->hasMany(WishlistItem::class, 'variant_id');
     }
 
+    public function inventoryLogs(): HasMany
+    {
+        return $this->hasMany(InventoryLog::class, 'product_variant_id');
+    }
+
+    public function exchangeReturnItems(): HasMany
+    {
+        return $this->hasMany(ReturnRequestItem::class, 'exchange_variant_id');
+    }
+
     public function scopeActive(Builder $query): Builder
     {
         return $query
             ->where('is_active', true)
-            ->where('stock_quantity', '>', 0);
+            ->where(function (Builder $query): void {
+                $query->where('stock_quantity', '>', 0)
+                    ->orWhere('allow_backorder', true)
+                    ->orWhere('track_inventory', false);
+            });
+    }
+
+    public function isPurchasable(): bool
+    {
+        return $this->is_active
+            && $this->product?->status === 'active'
+            && (! $this->track_inventory || $this->allow_backorder || (int) $this->stock_quantity > 0);
+    }
+
+    public function stockStatusLabel(): string
+    {
+        if ($this->is_out_of_stock || ((int) $this->stock_quantity <= 0 && ! $this->allow_backorder)) {
+            return 'Out of Stock';
+        }
+
+        if ((int) $this->stock_quantity <= (int) $this->low_stock_threshold) {
+            return 'Low Stock';
+        }
+
+        return 'In Stock';
     }
 
     public function getResolvedColorCodeAttribute(): ?string

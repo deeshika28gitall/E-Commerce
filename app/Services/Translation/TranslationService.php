@@ -3,10 +3,17 @@
 namespace App\Services\Translation;
 
 use App\Models\ContentTranslation;
+use App\Models\LanguageSetting;
 use App\Models\PageContent;
 use App\Services\Translation\Contracts\TranslationProvider;
+use App\Services\Translation\Providers\AzureTranslateProvider;
+use App\Services\Translation\Providers\DeepLTranslateProvider;
+use App\Services\Translation\Providers\GoogleTranslateProvider;
+use App\Services\Translation\Providers\LibreTranslateProvider;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Throwable;
 
 class TranslationService
 {
@@ -68,6 +75,70 @@ class TranslationService
             return $this->sanitizeTranslatedText($this->provider->translate($text, $locale, $context));
         } catch (\Throwable) {
             return null;
+        }
+    }
+
+    public function translate(string $text, ?string $sourceLocale = null, ?string $targetLocale = null): string
+    {
+        $original = trim($text);
+
+        if ($original === '') {
+            return $text;
+        }
+
+        $setting = $this->languageSetting();
+        $providerName = strtolower((string) ($setting->translation_provider ?: 'disabled'));
+        $sourceLocale = $this->normalizeLocale($sourceLocale ?: $setting->translation_source_language ?: 'en');
+        $targetLocale = $this->normalizeLocale($targetLocale ?: $setting->translation_target_language ?: 'en');
+
+        if ($providerName === 'disabled' || $sourceLocale === $targetLocale) {
+            return $text;
+        }
+
+        $hash = hash('sha256', $original);
+
+        if ($setting->cache_translations) {
+            $cached = $this->cachedTextTranslation($hash, $sourceLocale, $targetLocale);
+
+            if (is_string($cached) && $cached !== '') {
+                return $cached;
+            }
+        }
+
+        try {
+            $provider = $this->adminProvider($providerName);
+
+            if (! $provider) {
+                return $text;
+            }
+
+            $translated = $provider->translate($original, $targetLocale, [
+                'source_locale' => $sourceLocale,
+                'api_key' => $setting->translation_api_key,
+                'api_secret' => $setting->translation_api_secret,
+                'endpoint' => $setting->translation_api_endpoint,
+            ]);
+
+            $translated = $this->sanitizeTranslatedText($translated);
+
+            if (! is_string($translated) || $translated === '') {
+                return $text;
+            }
+
+            if ($setting->cache_translations) {
+                $this->storeTextTranslation($hash, $original, $sourceLocale, $targetLocale, $translated, $providerName);
+            }
+
+            return $translated;
+        } catch (Throwable $exception) {
+            Log::warning('Translation failed.', [
+                'provider' => $providerName,
+                'source_locale' => $sourceLocale,
+                'target_locale' => $targetLocale,
+                'exception' => $exception::class,
+            ]);
+
+            return $text;
         }
     }
 
@@ -170,5 +241,56 @@ class TranslationService
         }
 
         return preg_replace(self::MOCK_PREFIX_PATTERN, '', $text) ?: $text;
+    }
+
+    private function languageSetting(): LanguageSetting
+    {
+        return LanguageSetting::query()->latest('id')->first() ?: new LanguageSetting([
+            'translation_provider' => 'disabled',
+            'translation_source_language' => 'en',
+            'translation_target_language' => 'hi',
+            'cache_translations' => true,
+        ]);
+    }
+
+    private function adminProvider(string $provider): ?TranslationProvider
+    {
+        return match ($provider) {
+            'google' => app(GoogleTranslateProvider::class),
+            'deepl' => app(DeepLTranslateProvider::class),
+            'libretranslate' => app(LibreTranslateProvider::class),
+            'azure' => app(AzureTranslateProvider::class),
+            default => null,
+        };
+    }
+
+    private function cachedTextTranslation(string $hash, string $sourceLocale, string $targetLocale): ?string
+    {
+        return ContentTranslation::query()
+            ->where('source_text_hash', $hash)
+            ->where('source_locale', $sourceLocale)
+            ->where('target_locale', $targetLocale)
+            ->value('translated_text');
+    }
+
+    private function storeTextTranslation(string $hash, string $sourceText, string $sourceLocale, string $targetLocale, string $translatedText, string $provider): void
+    {
+        ContentTranslation::query()->updateOrCreate(
+            [
+                'translatable_type' => 'text',
+                'translatable_id' => 0,
+                'locale' => $targetLocale,
+                'field' => $hash,
+            ],
+            [
+                'source_text_hash' => $hash,
+                'source_locale' => $sourceLocale,
+                'target_locale' => $targetLocale,
+                'value' => $translatedText,
+                'translated_text' => $translatedText,
+                'provider' => $provider,
+                'last_translated_at' => now(),
+            ]
+        );
     }
 }

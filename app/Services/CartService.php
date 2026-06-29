@@ -11,6 +11,10 @@ class CartService
     private const SESSION_KEY = 'cart.items';
     private const FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1496747611176-843222e1e57c?auto=format&fit=crop&w=1200&q=80';
 
+    public function __construct(private InventoryService $inventory)
+    {
+    }
+
     public function items(): Collection
     {
         $storedItems = $this->normalizeStoredItems($this->storedItems());
@@ -31,11 +35,11 @@ class CartService
         foreach ($storedItems as $productId => $storedItem) {
             $variant = $variants->get((int) $productId);
 
-            if (! $variant || ! $variant->product || ! $variant->is_active || (int) $variant->stock_quantity < 1 || $variant->product->status !== 'active') {
+            if (! $variant || ! $variant->product || ! $variant->isPurchasable()) {
                 continue;
             }
 
-            $quantity = $this->clampQuantity((int) data_get($storedItem, 'quantity', 1), (int) $variant->stock_quantity);
+            $quantity = $this->clampQuantity((int) data_get($storedItem, 'quantity', 1), $this->inventory->availableStock($variant));
             $item = $this->buildItem($variant, $quantity, data_get($storedItem, 'selected_image'));
 
             $normalized[(string) $variant->id] = $item;
@@ -71,7 +75,7 @@ class CartService
         $quantity = max(1, $quantity);
         $storedItems = $this->normalizeStoredItems($this->storedItems());
         $currentQuantity = (int) data_get($storedItems, $variant->id . '.quantity', 0);
-        $newQuantity = $this->clampQuantity($currentQuantity + $quantity, (int) $variant->stock_quantity);
+        $newQuantity = $this->clampQuantity($currentQuantity + $quantity, $this->inventory->availableStock($variant));
         $item = $this->buildItem($variant, $newQuantity, $selectedImage ?: data_get($storedItems, $variant->id . '.selected_image'));
 
         $storedItems[(string) $variant->id] = $item;
@@ -83,7 +87,7 @@ class CartService
     public function setQuantity(ProductVariant $variant, int $quantity): array
     {
         $storedItems = $this->normalizeStoredItems($this->storedItems());
-        $newQuantity = $this->clampQuantity($quantity, (int) $variant->stock_quantity);
+        $newQuantity = $this->clampQuantity($quantity, $this->inventory->availableStock($variant));
         $item = $this->buildItem($variant, $newQuantity, data_get($storedItems, $variant->id . '.selected_image'));
 
         $storedItems[(string) $variant->id] = $item;
@@ -144,7 +148,11 @@ class CartService
                         ->with('product')
                         ->where('product_id', $productId)
                         ->where('is_active', true)
-                        ->where('stock_quantity', '>', 0)
+                        ->where(function ($query): void {
+                            $query->where('stock_quantity', '>', 0)
+                                ->orWhere('allow_backorder', true)
+                                ->orWhere('track_inventory', false);
+                        })
                         ->orderBy('sort_order')
                         ->orderBy('id')
                         ->first()
@@ -161,7 +169,11 @@ class CartService
                 continue;
             }
 
-            $quantity = $this->clampQuantity((int) data_get($storedItem, 'quantity', 1), (int) $variant->stock_quantity);
+            if (! $variant->isPurchasable()) {
+                continue;
+            }
+
+            $quantity = $this->clampQuantity((int) data_get($storedItem, 'quantity', 1), $this->inventory->availableStock($variant));
             $normalized[(string) $variant->id] = $this->buildItem($variant, $quantity, data_get($storedItem, 'selected_image'));
         }
 
@@ -202,6 +214,10 @@ class CartService
 
     private function clampQuantity(int $quantity, int $stock): int
     {
+        if ($stock === PHP_INT_MAX) {
+            return max(1, $quantity);
+        }
+
         if ($stock < 1) {
             return 0;
         }

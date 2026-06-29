@@ -54,7 +54,7 @@
                             {{ $order->customer_name }}
                             <span class="admin-muted d-block">{{ $order->customer_email }}</span>
                         </td>
-                        <td>{{ $order->created_at->format('d M Y') }}</td>
+                        <td>{{ ist_datetime($order->created_at) }}</td>
                         <td>₹{{ number_format((float) $order->total_amount, 0) }}</td>
                         <td><span class="admin-pill">{{ str_replace('_', ' ', ucfirst($order->payment_status)) }}</span></td>
                         <td><span class="admin-pill">{{ $order->statusLabel() }}</span></td>

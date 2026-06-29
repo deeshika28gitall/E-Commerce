@@ -5,29 +5,37 @@ namespace App\Http\Controllers;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Services\CartService;
+use App\Services\CouponService;
+use App\Services\InventoryService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class CartController extends Controller
 {
-    public function index(CartService $cart)
+    public function index(CartService $cart, CouponService $coupons)
     {
         $items = $cart->items();
+        $couponQuote = $coupons->quote($items, auth()->user());
+        $couponOptions = $coupons->checkoutOptions($items, auth()->user());
 
         return view('cart.index', [
             'items' => $items,
             'subtotal' => $cart->subtotal(),
+            'couponQuote' => $couponQuote,
+            'couponOptions' => $couponOptions,
+            'suggestedCouponCode' => $coupons->suggestedCode(),
             'cartCount' => $cart->count(),
         ]);
     }
 
-    public function store(Request $request, CartService $cart)
+    public function store(Request $request, CartService $cart, InventoryService $inventory)
     {
         $payload = $this->validateCartPayload($request);
         $variant = $this->loadVariant((int) $payload['product_id'], (int) $payload['variant_id']);
         $quantity = max(1, (int) ($payload['quantity'] ?? 1));
         $selectedImage = trim((string) ($payload['selected_image'] ?? ''));
+        $inventory->ensureAvailable($variant, $quantity, $variant->product?->name ?: 'This item');
 
         $currentQuantity = $cart->quantityFor($variant->id);
         $desiredQuantity = $currentQuantity + $quantity;
@@ -40,12 +48,13 @@ class CartController extends Controller
         return back()->with($flashKey, $message);
     }
 
-    public function buyNow(Request $request, CartService $cart)
+    public function buyNow(Request $request, CartService $cart, InventoryService $inventory)
     {
         $payload = $this->validateCartPayload($request);
         $variant = $this->loadVariant((int) $payload['product_id'], (int) $payload['variant_id']);
         $quantity = max(1, (int) ($payload['quantity'] ?? 1));
         $selectedImage = trim((string) ($payload['selected_image'] ?? ''));
+        $inventory->ensureAvailable($variant, $quantity, $variant->product?->name ?: 'This item');
 
         $currentQuantity = $cart->quantityFor($variant->id);
         $desiredQuantity = $currentQuantity + $quantity;
@@ -60,11 +69,11 @@ class CartController extends Controller
             ->with($flashKey, $message);
     }
 
-    public function update(Request $request, ProductVariant $variant, CartService $cart)
+    public function update(Request $request, ProductVariant $variant, CartService $cart, InventoryService $inventory)
     {
         $variant->loadMissing('product');
 
-        if (! $variant->is_active || ! $variant->product || $variant->product->status !== 'active' || (int) $variant->stock_quantity < 1) {
+        if (! $variant->isPurchasable()) {
             $cart->remove($variant->id);
 
             throw ValidationException::withMessages([
@@ -84,8 +93,9 @@ class CartController extends Controller
             ]);
         }
 
+        $availableStock = $inventory->availableStock($variant);
         $newQuantity = $validated['direction'] === 'increase'
-            ? min($currentQuantity + 1, (int) $variant->stock_quantity)
+            ? ($availableStock === PHP_INT_MAX ? $currentQuantity + 1 : min($currentQuantity + 1, $availableStock))
             : max(1, $currentQuantity - 1);
 
         $cart->setQuantity($variant, $newQuantity);
@@ -131,7 +141,7 @@ class CartController extends Controller
             ]);
         }
 
-        if (! $variant->is_active || (int) $variant->stock_quantity < 1) {
+        if (! $variant->isPurchasable()) {
             throw ValidationException::withMessages([
                 'variant_id' => 'This color and size are out of stock.',
             ]);

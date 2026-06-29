@@ -21,6 +21,7 @@
 @section('content')
 @php
     $tCategory = static fn (string $key) => __('storefront.category.' . $key);
+    $categoryListingUrl = $category->slug === 'offers' ? route('offers.index') : route('categories.show', $category->slug);
 @endphp
 <section class="container py-4 py-lg-5">
     <div class="category-hero">
@@ -43,8 +44,8 @@
     <div class="catalog-layout">
         <aside class="catalog-sidebar d-none d-lg-block">
             @include('partials.catalog-filters', [
-                'action' => route('categories.show', $category->slug),
-                'clearUrl' => route('categories.show', $category->slug),
+                'action' => $categoryListingUrl,
+                'clearUrl' => $categoryListingUrl,
                 'categories' => $categories,
                 'filters' => $filters,
                 'currentCategory' => $category,
@@ -68,7 +69,22 @@
                 </div>
             </div>
 
-            <div class="row g-3 g-lg-4">
+            @if (($selectedCoupon ?? null) && $category->slug === 'offers')
+                <div class="soft-card p-3 p-lg-4 mb-4 border {{ ($selectedCouponCode ?? '') === request('coupon') ? 'border-brand-subtle' : '' }}">
+                    <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+                        <div>
+                            <span class="section-kicker">Selected coupon</span>
+                            <h3 class="h4 mb-1">{{ $selectedCoupon->normalizedCode() }} — {{ $selectedCoupon->discount_text }}</h3>
+                            @if ($selectedCoupon->subtitle)
+                                <p class="meta-note mb-0">{{ $selectedCoupon->subtitle }}</p>
+                            @endif
+                        </div>
+                        <a class="btn btn-brand rounded-pill px-4" href="#products">Shop Now</a>
+                    </div>
+                </div>
+            @endif
+
+            <div class="row g-3 g-lg-4" id="products">
                 @forelse ($products as $product)
                     <div class="col-6 col-md-4 col-xl-3">
                         @include('partials.product-card', ['product' => $product])
@@ -79,7 +95,7 @@
                             <span class="section-kicker">{{ $tCategory('no_matches') }}</span>
                             <h2 class="h1 display-font mb-3" data-cms-path="{{ $cmsPageKey }}.empty_state.title">{{ $cmsEmpty['title'] ?? 'No products found for these filters' }}</h2>
                             <p class="meta-note mb-4" data-cms-path="{{ $cmsPageKey }}.empty_state.short_description">{{ $cmsEmpty['short_description'] ?? 'Try removing a price range, stock filter, or sale-only filter to see more styles.' }}</p>
-                            <a class="btn btn-brand rounded-pill px-4" href="{{ route('categories.show', $category->slug) }}" data-cms-path="{{ $cmsPageKey }}.empty_state.button_text" data-cms-href="{{ $cmsPageKey }}.empty_state.button_link">{{ $cmsEmpty['button_text'] ?? $tCategory('clear_filters') }}</a>
+                            <a class="btn btn-brand rounded-pill px-4" href="{{ $categoryListingUrl }}" data-cms-path="{{ $cmsPageKey }}.empty_state.button_text" data-cms-href="{{ $cmsPageKey }}.empty_state.button_link">{{ $cmsEmpty['button_text'] ?? $tCategory('clear_filters') }}</a>
                         </div>
                     </div>
                 @endforelse
@@ -104,8 +120,8 @@
     </div>
     <div class="offcanvas-body">
         @include('partials.catalog-filters', [
-            'action' => route('categories.show', $category->slug),
-            'clearUrl' => route('categories.show', $category->slug),
+            'action' => $categoryListingUrl,
+            'clearUrl' => $categoryListingUrl,
             'categories' => $categories,
             'filters' => $filters,
             'currentCategory' => $category,

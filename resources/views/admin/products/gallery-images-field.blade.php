@@ -17,7 +17,6 @@
         placeholder="One image URL or storage path per line"
         data-product-gallery-urls
     >{{ $galleryImagesValue }}</textarea>
-    <p class="admin-field-help">Paste normal image URLs or upload gallery image files below. Base64 image data is not allowed.</p>
     @error('gallery_images') <p class="admin-field-error">{{ $message }}</p> @enderror
 
     @if ($existingGalleryImages->isNotEmpty())
@@ -58,7 +57,6 @@
             multiple
             data-product-gallery-files
         >
-        <p class="admin-field-help">Select one or more gallery images. They will be appended to the gallery when saved.</p>
         @error('gallery_image_files') <p class="admin-field-error">{{ $message }}</p> @enderror
         @error('gallery_image_files.*') <p class="admin-field-error">{{ $message }}</p> @enderror
 

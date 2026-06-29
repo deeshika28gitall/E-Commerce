@@ -15,8 +15,9 @@ class GoogleTranslateProvider implements TranslationProvider
             return null;
         }
 
-        $apiKey = (string) config('services.translation.google_translate_api_key');
-        $endpoint = (string) config('services.translation.google_translate_endpoint');
+        $apiKey = (string) ($context['api_key'] ?? config('services.translation.google_translate_api_key'));
+        $endpoint = (string) ($context['endpoint'] ?? config('services.translation.google_translate_endpoint'));
+        $sourceLocale = (string) ($context['source_locale'] ?? 'en');
 
         if ($apiKey === '' || $endpoint === '') {
             return null;
@@ -27,7 +28,7 @@ class GoogleTranslateProvider implements TranslationProvider
             ->post($endpoint . '?key=' . urlencode($apiKey), [
                 'q' => $text,
                 'target' => $locale,
-                'source' => 'en',
+                'source' => $sourceLocale,
                 'format' => 'text',
             ]);
 

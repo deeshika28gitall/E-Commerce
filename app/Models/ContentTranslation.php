@@ -14,8 +14,21 @@ class ContentTranslation extends Model
         'translatable_id',
         'locale',
         'field',
+        'source_text_hash',
+        'source_locale',
+        'target_locale',
         'value',
+        'translated_text',
+        'provider',
+        'last_translated_at',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'last_translated_at' => 'datetime',
+        ];
+    }
 
     public function translatable(): MorphTo
     {

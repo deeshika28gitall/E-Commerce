@@ -144,7 +144,7 @@ class WishlistController extends Controller
             ->where('product_id', $product->id)
             ->firstOrFail();
 
-        if (! $variant->is_active || ($requireStock && (int) $variant->stock_quantity < 1)) {
+        if (! $variant->is_active || ($requireStock && ! $variant->loadMissing('product')->isPurchasable())) {
             throw ValidationException::withMessages([
                 'variant_id' => 'Please select an available color and size.',
             ]);

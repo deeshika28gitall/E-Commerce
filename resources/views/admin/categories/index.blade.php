@@ -28,7 +28,7 @@
                         <td>{{ $category->name }}</td>
                         <td>{{ $category->slug }}</td>
                         <td>{{ $category->products_count }}</td>
-                        <td>{{ $category->created_at?->format('d M Y') }}</td>
+                        <td>{{ ist_datetime($category->created_at) }}</td>
                         <td>
                             @include('admin.partials.action-icons', [
                                 'label' => 'Category actions',

@@ -109,11 +109,11 @@
             </article>
             <article class="admin-detail-card">
                 <span class="admin-detail-label">Created</span>
-                <strong class="admin-detail-value">{{ $product->created_at?->format('d M Y, h:i A') }}</strong>
+                <strong class="admin-detail-value">{{ ist_datetime($product->created_at) }}</strong>
             </article>
             <article class="admin-detail-card">
                 <span class="admin-detail-label">Updated</span>
-                <strong class="admin-detail-value">{{ $product->updated_at?->format('d M Y, h:i A') }}</strong>
+                <strong class="admin-detail-value">{{ ist_datetime($product->updated_at) }}</strong>
             </article>
         </div>
     </div>

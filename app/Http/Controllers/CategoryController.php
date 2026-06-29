@@ -3,11 +3,25 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
+use App\Models\CouponOffer;
 use App\Models\Product;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class CategoryController extends Controller
 {
+    public function offers(Request $request)
+    {
+        $category = Category::query()->where('slug', 'offers')->first()
+            ?? new Category([
+                'name' => 'Offers',
+                'slug' => 'offers',
+                'description' => 'Shop current Aaranya offers and coupon-eligible styles.',
+            ]);
+
+        return $this->show($request, $category);
+    }
+
     public function show(Request $request, Category $category)
     {
         if ($request->filled('category') && $request->query('category') !== $category->slug) {
@@ -18,13 +32,38 @@ class CategoryController extends Controller
 
         $filters = $request->only(['min_price', 'max_price', 'stock', 'sale', 'sort', 'category']);
 
+        $selectedCoupon = $this->selectedCoupon($request, $category);
+        $selectedCouponCode = $selectedCoupon?->normalizedCode();
+        $couponProductIds = collect($selectedCoupon?->product_ids ?? [])->map(fn ($id) => (int) $id)->filter()->values();
+        $couponCategoryIds = collect($selectedCoupon?->category_ids ?? [])->map(fn ($id) => (int) $id)->filter()->values();
+        $showingCouponProducts = $selectedCoupon
+            && ($couponProductIds->isNotEmpty() || $couponCategoryIds->isNotEmpty());
+
         $products = Product::query()
             ->with(['category', 'categories', 'variants' => fn ($query) => $query->orderBy('sort_order')->orderBy('id')])
             ->withApprovedReviewStats()
             ->active()
-            ->where(function ($query) use ($category): void {
-                $query->where('category_id', $category->id)
-                    ->orWhereHas('categories', fn ($categoryQuery) => $categoryQuery->whereKey($category->id));
+            ->when($showingCouponProducts, function ($query) use ($couponProductIds, $couponCategoryIds): void {
+                $query->where(function ($couponQuery) use ($couponProductIds, $couponCategoryIds): void {
+                    if ($couponProductIds->isNotEmpty()) {
+                        $couponQuery->whereIn('id', $couponProductIds);
+                    }
+
+                    if ($couponCategoryIds->isNotEmpty()) {
+                        $method = $couponProductIds->isNotEmpty() ? 'orWhere' : 'where';
+
+                        $couponQuery->{$method}(function ($categoryQuery) use ($couponCategoryIds): void {
+                            $categoryQuery->whereIn('category_id', $couponCategoryIds)
+                                ->orWhereHas('categories', fn ($pivotQuery) => $pivotQuery->whereIn('categories.id', $couponCategoryIds));
+                        });
+                    }
+                });
+            })
+            ->unless($showingCouponProducts, function ($query) use ($category): void {
+                $query->where(function ($categoryQuery) use ($category): void {
+                    $categoryQuery->where('category_id', $category->id)
+                        ->orWhereHas('categories', fn ($pivotQuery) => $pivotQuery->whereKey($category->id));
+                });
             })
             ->when($request->filled('min_price'), function ($query) use ($request) {
                 $query->whereRaw('COALESCE(sale_price, price) >= ?', [(float) $request->query('min_price')]);
@@ -50,7 +89,16 @@ class CategoryController extends Controller
             ->orderBy('name')
             ->get();
 
-        return view('categories.show', compact('category', 'categories', 'products', 'relatedCategories', 'filters'));
+        return view('categories.show', compact(
+            'category',
+            'categories',
+            'products',
+            'relatedCategories',
+            'filters',
+            'selectedCoupon',
+            'selectedCouponCode',
+            'showingCouponProducts'
+        ));
     }
 
     private function applySorting($query, ?string $sort): void
@@ -62,5 +110,22 @@ class CategoryController extends Controller
             'sale_first' => $query->orderByRaw('CASE WHEN sale_price IS NOT NULL AND sale_price < price THEN 0 ELSE 1 END')->latest(),
             default => $query->latest(),
         };
+    }
+
+    private function selectedCoupon(Request $request, Category $category): ?CouponOffer
+    {
+        if ($category->slug !== 'offers' || ! $request->filled('coupon')) {
+            return null;
+        }
+
+        $code = Str::upper(trim((string) $request->query('coupon')));
+
+        if ($code === '') {
+            return null;
+        }
+
+        return CouponOffer::query()
+            ->whereRaw('UPPER(coupon_code) = ?', [$code])
+            ->first();
     }
 }

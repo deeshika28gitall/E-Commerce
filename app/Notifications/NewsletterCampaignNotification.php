@@ -26,6 +26,7 @@ class NewsletterCampaignNotification extends Notification
             ->subject($this->campaign->subject)
             ->view('emails.newsletter-campaign', [
                 'campaign' => $this->campaign,
+                'company' => app(\App\Services\CompanyProfileService::class)->current(),
             ]);
     }
 }

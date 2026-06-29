@@ -41,7 +41,6 @@
                         'currentValue' => $currentValue,
                         'urlValue' => $urlValue,
                         'errorKey' => $errorKey,
-                        'help' => 'Upload an image or paste a direct image URL.',
                     ])
                 @else
                     <label class="form-label" for="{{ $fieldId }}">

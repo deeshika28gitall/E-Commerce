@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ContactEnquiry;
 use App\Notifications\ContactEnquiryAcknowledgementNotification;
 use App\Notifications\ContactEnquiryAdminNotification;
+use App\Services\CompanyProfileService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -75,6 +76,10 @@ class ContactEnquiryController extends Controller
 
     private function smtpConfigured(): bool
     {
+        if (config('mail.default') === 'log') {
+            return filled(config('mail.from.address'));
+        }
+
         return config('mail.default') === 'smtp'
             && filled(config('mail.mailers.smtp.host'))
             && filled(config('mail.mailers.smtp.port'))
@@ -83,6 +88,6 @@ class ContactEnquiryController extends Controller
 
     private function adminEmail(): string
     {
-        return (string) config('mail.from.address');
+        return app(CompanyProfileService::class)->supportEmail();
     }
 }

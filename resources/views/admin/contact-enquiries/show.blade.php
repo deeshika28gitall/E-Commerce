@@ -34,7 +34,7 @@
         </article>
         <article class="admin-detail-card">
             <span class="admin-detail-label">Submitted</span>
-            <strong class="admin-detail-value">{{ $enquiry->created_at?->format('d M Y, h:i A') }}</strong>
+            <strong class="admin-detail-value">{{ ist_datetime($enquiry->created_at) }}</strong>
         </article>
     </div>
 

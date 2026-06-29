@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ trim($__env->yieldContent('page_title', 'Admin')) }} | Aaranya Admin</title>
+    @include('partials.favicon')
     @vite(['resources/css/admin.css', 'resources/js/app.js'])
 </head>
 <body class="admin-body">
@@ -24,7 +25,27 @@
                     <a class="{{ request()->routeIs('admin.users.*') ? 'active' : '' }}" href="{{ route('admin.users.index') }}">Users</a>
                     <a class="{{ request()->routeIs('admin.categories.*') ? 'active' : '' }}" href="{{ route('admin.categories.index') }}">Categories</a>
                     <a class="{{ request()->routeIs('admin.products.*') ? 'active' : '' }}" href="{{ route('admin.products.index') }}">Products</a>
+                    <a class="{{ request()->routeIs('admin.inventory.*') ? 'active' : '' }}" href="{{ route('admin.inventory.index') }}">Inventory</a>
                     <a class="{{ request()->routeIs('admin.orders.*') ? 'active' : '' }}" href="{{ route('admin.orders.index') }}">Orders</a>
+                    <a class="{{ request()->routeIs('admin.payments.*') ? 'active' : '' }}" href="{{ route('admin.payments.index') }}">Payments</a>
+                    <a class="{{ request()->routeIs('admin.cancellations.*') ? 'active' : '' }}" href="{{ route('admin.cancellations.index') }}">Cancellation Requests</a>
+                    <a class="{{ request()->routeIs('admin.returns.*') ? 'active' : '' }}" href="{{ route('admin.returns.index') }}">Returns / Exchanges</a>
+                    <div class="admin-nav-group {{ request()->routeIs('admin.settings.*') ? 'is-open' : '' }}">
+                        <button class="admin-nav-toggle {{ request()->routeIs('admin.settings.*') ? 'active' : '' }}" type="button" data-bs-toggle="collapse" data-bs-target="#adminSettingsMenu" aria-expanded="{{ request()->routeIs('admin.settings.*') ? 'true' : 'false' }}" aria-controls="adminSettingsMenu">
+                            <span>Settings</span>
+                            <span class="admin-nav-toggle-icon">▾</span>
+                        </button>
+                        <div class="collapse {{ request()->routeIs('admin.settings.*') ? 'show' : '' }}" id="adminSettingsMenu" data-bs-parent="#adminNav">
+                            <div class="admin-nav-submenu">
+                                <a class="{{ request()->routeIs('admin.settings.company.*') ? 'active' : '' }}" href="{{ route('admin.settings.company.edit') }}">Company Information</a>
+                                <a class="{{ request()->routeIs('admin.settings.navbar.*') ? 'active' : '' }}" href="{{ route('admin.settings.navbar.edit') }}">Navbar Settings</a>
+                                <a class="{{ request()->routeIs('admin.settings.language.*') ? 'active' : '' }}" href="{{ route('admin.settings.language.edit') }}">Language Settings</a>
+                                <a class="{{ request()->routeIs('admin.settings.payment.*') ? 'active' : '' }}" href="{{ route('admin.settings.payment.edit') }}">Payment Settings</a>
+                                <a class="{{ request()->routeIs('admin.settings.smtp.*') ? 'active' : '' }}" href="{{ route('admin.settings.smtp.edit') }}">SMTP Settings</a>
+                                <a class="{{ request()->routeIs('admin.settings.shipping.*') ? 'active' : '' }}" href="{{ route('admin.settings.shipping.edit') }}">Shipping Settings</a>
+                            </div>
+                        </div>
+                    </div>
                     <a class="{{ request()->routeIs('admin.coupon-offers.*') ? 'active' : '' }}" href="{{ route('admin.coupon-offers.index') }}">Offers / Coupons</a>
                     <a class="{{ request()->routeIs('admin.reviews.*') ? 'active' : '' }}" href="{{ route('admin.reviews.index') }}">Reviews</a>
                     <a class="{{ request()->routeIs('admin.contact-enquiries.*') ? 'active' : '' }}" href="{{ route('admin.contact-enquiries.index') }}">Contact Enquiries</a>
@@ -99,6 +120,12 @@
                     @if (session('admin_error'))
                         <div class="admin-error-alert">
                             {{ session('admin_error') }}
+                        </div>
+                    @endif
+
+                    @if (session('admin_warning'))
+                        <div class="admin-warning-alert">
+                            {{ session('admin_warning') }}
                         </div>
                     @endif
                 </div>

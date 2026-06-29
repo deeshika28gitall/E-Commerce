@@ -64,6 +64,10 @@ class NewsletterSubscriberController extends Controller
 
     private function smtpConfigured(): bool
     {
+        if (config('mail.default') === 'log') {
+            return filled(config('mail.from.address'));
+        }
+
         return config('mail.default') === 'smtp'
             && filled(config('mail.mailers.smtp.host'))
             && filled(config('mail.mailers.smtp.port'))

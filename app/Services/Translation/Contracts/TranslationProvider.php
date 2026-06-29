@@ -2,7 +2,6 @@
 
 namespace App\Services\Translation\Contracts;
 
-interface TranslationProvider
+interface TranslationProvider extends TranslationProviderInterface
 {
-    public function translate(string $text, string $locale, array $context = []): ?string;
 }

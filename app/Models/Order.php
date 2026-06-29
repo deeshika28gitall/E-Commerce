@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 class Order extends Model
 {
@@ -18,6 +19,17 @@ class Order extends Model
     public const STATUS_COMPLETED = 'completed';
     public const STATUS_CANCELLED = 'cancelled';
 
+    public const SHIPPING_PENDING = 'pending';
+    public const SHIPPING_PACKED = 'packed';
+    public const SHIPPING_READY_FOR_PICKUP = 'ready_for_pickup';
+    public const SHIPPING_SHIPPED = 'shipped';
+    public const SHIPPING_IN_TRANSIT = 'in_transit';
+    public const SHIPPING_OUT_FOR_DELIVERY = 'out_for_delivery';
+    public const SHIPPING_DELIVERED = 'delivered';
+    public const SHIPPING_CANCELLED = 'cancelled';
+    public const SHIPPING_RETURNED = 'returned';
+    public const SHIPPING_FAILED_DELIVERY = 'failed_delivery';
+
     protected $fillable = [
         'order_number',
         'user_id',
@@ -28,13 +40,27 @@ class Order extends Model
         'subtotal',
         'discount_amount',
         'coupon_code',
+        'coupon_offer_id',
         'shipping_amount',
         'tax_amount',
         'total_amount',
         'payment_status',
+        'stock_deducted',
+        'stock_restored',
+        'stock_deducted_at',
+        'stock_restored_at',
+        'payment_provider',
+        'transaction_id',
+        'paid_at',
         'order_status',
         'courier_name',
         'tracking_number',
+        'tracking_url',
+        'shipment_id',
+        'shipping_status',
+        'shipping_notes',
+        'estimated_delivery_date',
+        'actual_delivery_date',
         'notes',
         'admin_notes',
         'shipped_at',
@@ -50,6 +76,13 @@ class Order extends Model
             'shipping_amount' => 'decimal:2',
             'tax_amount' => 'decimal:2',
             'total_amount' => 'decimal:2',
+            'paid_at' => 'datetime',
+            'stock_deducted' => 'boolean',
+            'stock_restored' => 'boolean',
+            'stock_deducted_at' => 'datetime',
+            'stock_restored_at' => 'datetime',
+            'estimated_delivery_date' => 'date',
+            'actual_delivery_date' => 'date',
             'shipped_at' => 'datetime',
             'delivered_at' => 'datetime',
             'cancelled_at' => 'datetime',
@@ -66,9 +99,44 @@ class Order extends Model
         return $this->belongsTo(Address::class);
     }
 
+    public function couponOffer(): BelongsTo
+    {
+        return $this->belongsTo(CouponOffer::class);
+    }
+
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    public function latestPayment()
+    {
+        return $this->hasOne(Payment::class)->latestOfMany();
+    }
+
+    public function shippingHistories(): HasMany
+    {
+        return $this->hasMany(OrderShippingHistory::class);
+    }
+
+    public function returnRequests(): HasMany
+    {
+        return $this->hasMany(ReturnRequest::class);
+    }
+
+    public function cancellations(): HasMany
+    {
+        return $this->hasMany(OrderCancellation::class);
+    }
+
+    public function latestCancellation()
+    {
+        return $this->hasOne(OrderCancellation::class)->latestOfMany();
     }
 
     public function scopeForCustomer(Builder $query, User $user): Builder
@@ -90,14 +158,56 @@ class Order extends Model
         ];
     }
 
+    public static function shippingStatuses(): array
+    {
+        return [
+            self::SHIPPING_PENDING => 'Pending',
+            self::SHIPPING_PACKED => 'Packed',
+            self::SHIPPING_READY_FOR_PICKUP => 'Ready for Pickup',
+            self::SHIPPING_SHIPPED => 'Shipped',
+            self::SHIPPING_IN_TRANSIT => 'In Transit',
+            self::SHIPPING_OUT_FOR_DELIVERY => 'Out for Delivery',
+            self::SHIPPING_DELIVERED => 'Delivered',
+            self::SHIPPING_CANCELLED => 'Cancelled',
+            self::SHIPPING_RETURNED => 'Returned',
+            self::SHIPPING_FAILED_DELIVERY => 'Failed Delivery',
+        ];
+    }
+
     public function statusLabel(): string
     {
         return self::statuses()[$this->order_status] ?? ucfirst(str_replace('_', ' ', (string) $this->order_status));
     }
 
+    public function shippingStatusLabel(): string
+    {
+        return self::shippingStatuses()[$this->shipping_status] ?? ucfirst(str_replace('_', ' ', (string) $this->shipping_status));
+    }
+
     public function canBeCancelled(): bool
     {
-        return in_array($this->order_status, [self::STATUS_PENDING, self::STATUS_PROCESSING], true);
+        return ! in_array($this->order_status, [self::STATUS_CANCELLED, self::STATUS_DELIVERED, self::STATUS_COMPLETED], true)
+            && ! in_array($this->shipping_status, [self::SHIPPING_DELIVERED, self::SHIPPING_RETURNED, self::SHIPPING_CANCELLED], true);
+    }
+
+    public function requiresCancellationApproval(): bool
+    {
+        return in_array($this->order_status, [self::STATUS_PACKED, self::STATUS_SHIPPED, self::STATUS_OUT_FOR_DELIVERY], true)
+            || in_array($this->shipping_status, [
+                self::SHIPPING_PACKED,
+                self::SHIPPING_READY_FOR_PICKUP,
+                self::SHIPPING_SHIPPED,
+                self::SHIPPING_IN_TRANSIT,
+                self::SHIPPING_OUT_FOR_DELIVERY,
+            ], true);
+    }
+
+    public function activeCancellation(): ?OrderCancellation
+    {
+        return $this->cancellations
+            ->whereIn('status', [OrderCancellation::STATUS_REQUESTED, OrderCancellation::STATUS_PENDING_APPROVAL])
+            ->sortByDesc('created_at')
+            ->first();
     }
 
     public function isDelivered(): bool
@@ -107,27 +217,40 @@ class Order extends Model
 
     public function timelineSteps(): array
     {
-        $statusOrder = [
-            self::STATUS_PENDING => 0,
-            self::STATUS_PROCESSING => 2,
-            self::STATUS_PACKED => 3,
-            self::STATUS_SHIPPED => 4,
-            self::STATUS_OUT_FOR_DELIVERY => 5,
-            self::STATUS_DELIVERED => 6,
-            self::STATUS_COMPLETED => 6,
-        ];
-        $currentIndex = $statusOrder[$this->order_status] ?? 0;
-        $isCancelled = $this->order_status === self::STATUS_CANCELLED;
-        $paymentConfirmed = ! in_array($this->payment_status, ['cod_pending', 'pending', 'failed'], true);
+        $currentIndex = $this->shippingTimelineIndex();
+        $isCancelled = in_array($this->shipping_status, [self::SHIPPING_CANCELLED, self::SHIPPING_RETURNED, self::SHIPPING_FAILED_DELIVERY], true)
+            || $this->order_status === self::STATUS_CANCELLED;
+
+        return collect([
+            ['key' => 'placed', 'label' => 'Order Placed'],
+            ['key' => self::SHIPPING_PACKED, 'label' => 'Packed'],
+            ['key' => self::SHIPPING_SHIPPED, 'label' => 'Shipped'],
+            ['key' => self::SHIPPING_IN_TRANSIT, 'label' => 'In Transit'],
+            ['key' => self::SHIPPING_OUT_FOR_DELIVERY, 'label' => 'Out for Delivery'],
+            ['key' => self::SHIPPING_DELIVERED, 'label' => 'Delivered'],
+        ])->values()->map(fn (array $step, int $index) => $step + [
+            'is_complete' => ! $isCancelled && $index <= $currentIndex,
+            'is_current' => ! $isCancelled && $index === $currentIndex,
+        ])->all();
+    }
+
+    public function shippingTimelineIndex(): int
+    {
+        $status = $this->shipping_status ?: self::SHIPPING_PENDING;
 
         return [
-            ['key' => 'placed', 'label' => 'Order Placed', 'is_complete' => true, 'is_current' => $currentIndex === 0 && ! $isCancelled],
-            ['key' => 'payment', 'label' => 'Payment Confirmed', 'is_complete' => $paymentConfirmed || $currentIndex >= 2, 'is_current' => $currentIndex === 1 && ! $isCancelled],
-            ['key' => 'processing', 'label' => 'Processing', 'is_complete' => $currentIndex >= 2, 'is_current' => $currentIndex === 2 && ! $isCancelled],
-            ['key' => 'packed', 'label' => 'Packed', 'is_complete' => $currentIndex >= 3, 'is_current' => $currentIndex === 3 && ! $isCancelled],
-            ['key' => 'shipped', 'label' => 'Shipped', 'is_complete' => $currentIndex >= 4, 'is_current' => $currentIndex === 4 && ! $isCancelled],
-            ['key' => 'out_for_delivery', 'label' => 'Out For Delivery', 'is_complete' => $currentIndex >= 5, 'is_current' => $currentIndex === 5 && ! $isCancelled],
-            ['key' => 'delivered', 'label' => 'Delivered', 'is_complete' => $currentIndex >= 6, 'is_current' => $currentIndex === 6 && ! $isCancelled],
-        ];
+            self::SHIPPING_PENDING => 0,
+            self::SHIPPING_PACKED => 1,
+            self::SHIPPING_READY_FOR_PICKUP => 1,
+            self::SHIPPING_SHIPPED => 2,
+            self::SHIPPING_IN_TRANSIT => 3,
+            self::SHIPPING_OUT_FOR_DELIVERY => 4,
+            self::SHIPPING_DELIVERED => 5,
+        ][$status] ?? 0;
+    }
+
+    public function historyForTimeline(): Collection
+    {
+        return $this->shippingHistories->sortBy('created_at')->values();
     }
 }

@@ -34,7 +34,6 @@
     @error('body')
         <p class="admin-field-error">{{ $message }}</p>
     @enderror
-    <p class="admin-field-help">This message is sent to active newsletter subscribers only.</p>
 </div>
 
 <div class="admin-variant-section newsletter-campaign-test-row">
@@ -49,7 +48,6 @@
     @error('test_email')
         <p class="admin-field-error">{{ $message }}</p>
     @enderror
-    <p class="admin-field-help">Send a preview before sending to every active subscriber.</p>
 </div>
 
 <div class="admin-form-actions">

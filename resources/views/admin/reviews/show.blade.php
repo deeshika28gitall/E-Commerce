@@ -47,7 +47,7 @@
         </div>
         <div class="admin-review-summary-item">
             <span class="admin-review-summary-label">Submitted</span>
-            <strong>{{ $review->created_at->format('d M Y, h:i A') }}</strong>
+            <strong>{{ ist_datetime($review->created_at) }}</strong>
         </div>
         <div class="admin-review-summary-item">
             <span class="admin-review-summary-label">Assigned product</span>
@@ -78,7 +78,7 @@
                 <div class="admin-review-meta-line">
                     <span>{{ $review->product?->name ?? 'Legacy review' }}</span>
                     <span>•</span>
-                    <span>{{ $review->created_at->format('d M Y, h:i A') }}</span>
+                    <span>{{ ist_datetime($review->created_at) }}</span>
                 </div>
 
                 <p class="admin-review-message">{{ $review->review_message }}</p>
@@ -180,7 +180,6 @@
                                     <option value="{{ $product->id }}" @selected((string) old('product_id', $review->product_id) === (string) $product->id)>{{ $product->name }}</option>
                                 @endforeach
                             </select>
-                            <p class="admin-field-help">Use this to link legacy reviews to a product or change the assigned product later.</p>
                         </div>
 
                         <div class="admin-form-actions">
@@ -221,7 +220,6 @@
                                     <option value="{{ $product->id }}" @selected((string) old('product_id', $review->product_id) === (string) $product->id)>{{ $product->name }}</option>
                                 @endforeach
                             </select>
-                            <p class="admin-field-help">Use this to link legacy reviews to a product or change the assigned product later.</p>
                         </div>
 
                         <div class="admin-form-actions">

@@ -29,7 +29,7 @@
     $originalPrice = (float) $product->price;
     $hasSale = $product->has_sale;
     $discount = $hasSale && $originalPrice > 0 ? (int) round((($originalPrice - $salePrice) / $originalPrice) * 100) : null;
-    $stock = (int) $product->stock;
+    $stock = (int) ($product->stock_quantity ?? $product->stock);
     $categoryName = $primaryCategory?->name ?? $product->category?->name ?? 'Collection';
     $categorySlug = $primaryCategory?->slug ?? $product->category?->slug ?? 'women';
     $productDetailCms = $productDetailCms ?? [];
@@ -83,9 +83,9 @@
     $addToCartLabel = data_get($detailCms, 'button_text', 'Add to cart');
     $reviewAverage = $averageRating ?? null;
     $reviewCount = (int) ($approvedReviewCount ?? 0);
-    $isOutOfStock = $stock < 1;
-    $productVariants = collect($product->variants ?? [])->filter(fn ($variant) => $variant->is_active || (int) $variant->stock_quantity > 0)->values();
-    $selectedVariant = $productVariants->first(fn ($variant) => (bool) $variant->is_active && (int) $variant->stock_quantity > 0)
+    $isOutOfStock = $product->track_inventory && ! $product->allow_backorder && $stock < 1;
+    $productVariants = collect($product->variants ?? [])->filter(fn ($variant) => $variant->isPurchasable() || (int) $variant->stock_quantity > 0)->values();
+    $selectedVariant = $productVariants->first(fn ($variant) => $variant->isPurchasable())
         ?? $productVariants->first();
     $variantGroups = $productVariants
         ->groupBy('color_name')
@@ -115,6 +115,9 @@
                     'id' => $variant->id,
                     'size_label' => $variant->size_label,
                     'stock_quantity' => (int) $variant->stock_quantity,
+                    'is_purchasable' => $variant->isPurchasable(),
+                    'allow_backorder' => (bool) $variant->allow_backorder,
+                    'track_inventory' => (bool) $variant->track_inventory,
                     'is_active' => (bool) $variant->is_active,
                     'price_adjustment' => (float) ($variant->price_adjustment ?? 0),
                     'sku' => $variant->sku,
@@ -218,8 +221,8 @@
                     @if ($discount)
                         <span class="discount-pill" data-product-detail-discount>-{{ $discount }}%</span>
                     @endif
-                    <span class="pill product-stock-pill {{ $selectedVariant && (int) $selectedVariant->stock_quantity > 0 ? 'is-in-stock' : 'is-out-stock' }}" data-product-detail-stock>
-                        {{ $selectedVariant && (int) $selectedVariant->stock_quantity > 0 ? $stockLabel : $tProduct('out_of_stock') }}
+                    <span class="pill product-stock-pill {{ $selectedVariant?->isPurchasable() ? 'is-in-stock' : 'is-out-stock' }}" data-product-detail-stock>
+                        {{ $selectedVariant?->isPurchasable() ? $stockLabel : $tProduct('out_of_stock') }}
                     </span>
                 </div>
 
@@ -263,20 +266,20 @@
                             </div>
 
                             <p class="meta-note mt-2 mb-0 variant-stock-note" data-product-variant-stock-note>
-                                {{ $selectedVariant ? $tProduct('stock') . ': ' . (int) $selectedVariant->stock_quantity : $stockLabel }}
+                                {{ $selectedVariant ? ($selectedVariant->track_inventory ? $tProduct('stock') . ': ' . (int) $selectedVariant->stock_quantity : $stockLabel) : $stockLabel }}
                             </p>
                         </div>
                     </div>
 
                     <div class="product-qty-row mb-4">
                         <label class="form-label mb-0" for="quantity-value">{{ $tProduct('quantity') }}</label>
-                        <div class="product-qty-stepper" data-product-qty-stepper data-product-qty-max="{{ $selectedVariant ? (int) $selectedVariant->stock_quantity : 1 }}">
+                        <div class="product-qty-stepper" data-product-qty-stepper data-product-qty-max="{{ $selectedVariant && ($selectedVariant->allow_backorder || ! $selectedVariant->track_inventory) ? 999 : ($selectedVariant ? (int) $selectedVariant->stock_quantity : 1) }}">
                             <button
                                 type="button"
                                 class="product-qty-btn"
                                 data-product-qty-decrease
                                 aria-label="{{ $tProduct('quantity') }}"
-                                @disabled($isOutOfStock)
+                                @disabled(! $selectedVariant?->isPurchasable())
                             >
                                 −
                             </button>
@@ -301,7 +304,7 @@
                                 class="product-qty-btn"
                                 data-product-qty-increase
                                 aria-label="{{ $tProduct('quantity') }}"
-                                @disabled($isOutOfStock)
+                                @disabled(! $selectedVariant?->isPurchasable())
                             >
                                 +
                             </button>
@@ -309,18 +312,18 @@
                     </div>
 
                     <div class="product-action-stack d-grid gap-2">
-                        <button class="btn btn-brand btn-lg" type="submit" @disabled($isOutOfStock || ! $selectedVariant) data-product-add-to-cart data-cms-path="product-detail.detail.button_text">
-                            {{ $isOutOfStock ? $tProduct('out_of_stock') : $addToCartLabel }}
+                        <button class="btn btn-brand btn-lg" type="submit" @disabled(! $selectedVariant?->isPurchasable()) data-product-add-to-cart data-cms-path="product-detail.detail.button_text">
+                            {{ ! $selectedVariant?->isPurchasable() ? $tProduct('out_of_stock') : $addToCartLabel }}
                         </button>
                         <button
                             class="btn btn-outline-dark btn-lg"
                             type="submit"
                             formaction="{{ route('cart.buy-now') }}"
-                            @disabled($isOutOfStock || ! $selectedVariant)
+                            @disabled(! $selectedVariant?->isPurchasable())
                             data-product-buy-now
                             data-cms-path="product-detail.detail.extra_data.buy_now_label"
                         >
-                            {{ $isOutOfStock ? $tProduct('out_of_stock') : $buyNowLabel }}
+                            {{ ! $selectedVariant?->isPurchasable() ? $tProduct('out_of_stock') : $buyNowLabel }}
                         </button>
                         @auth
                             <button

@@ -2,6 +2,10 @@
 
 namespace App\Support;
 
+use App\Models\LanguageSetting;
+use Illuminate\Support\Facades\Schema;
+use Throwable;
+
 class LanguagePreference
 {
     public const SESSION_KEY = 'aaranya.language';
@@ -19,7 +23,7 @@ class LanguagePreference
         'MR' => 'mr',
     ];
 
-    public static function options(): array
+    public static function allOptions(): array
     {
         return [
             'EN' => [
@@ -81,17 +85,63 @@ class LanguagePreference
         ];
     }
 
+    public static function options(): array
+    {
+        $available = static::availableLanguageCodes();
+        $options = array_intersect_key(static::allOptions(), array_flip($available));
+
+        return $options !== [] ? $options : ['EN' => static::allOptions()['EN']];
+    }
+
+    public static function settings(): LanguageSetting
+    {
+        if (static::settingsTableExists()) {
+            $setting = LanguageSetting::query()->latest('id')->first();
+
+            if ($setting) {
+                return $setting;
+            }
+        }
+
+        return new LanguageSetting([
+            'is_enabled' => true,
+            'country_label' => 'IN',
+            'default_language' => 'EN',
+            'available_languages' => array_keys(static::allOptions()),
+        ]);
+    }
+
+    public static function selectorEnabled(): bool
+    {
+        return (bool) static::settings()->is_enabled;
+    }
+
+    public static function countryLabel(): string
+    {
+        $label = strtoupper(trim((string) static::settings()->country_label));
+
+        return $label !== '' ? $label : 'IN';
+    }
+
+    public static function defaultLanguage(): string
+    {
+        $default = strtoupper(trim((string) static::settings()->default_language));
+        $available = static::availableLanguageCodes();
+
+        return in_array($default, $available, true) ? $default : 'EN';
+    }
+
     public static function current(): string
     {
-        $language = strtoupper((string) session(static::SESSION_KEY, 'EN'));
+        $language = strtoupper((string) session(static::SESSION_KEY, static::defaultLanguage()));
 
-        return array_key_exists($language, static::options()) ? $language : 'EN';
+        return array_key_exists($language, static::options()) ? $language : static::defaultLanguage();
     }
 
     public static function set(string $language): string
     {
         $language = strtoupper($language);
-        $language = array_key_exists($language, static::options()) ? $language : 'EN';
+        $language = array_key_exists($language, static::options()) ? $language : static::defaultLanguage();
 
         session()->put(static::SESSION_KEY, $language);
         session()->put(static::LOCALE_SESSION_KEY, static::localeFor($language));
@@ -101,10 +151,10 @@ class LanguagePreference
 
     public static function locale(): string
     {
-        $language = strtoupper((string) session(static::SESSION_KEY, 'EN'));
+        $language = strtoupper((string) session(static::SESSION_KEY, static::defaultLanguage()));
 
         if (! array_key_exists($language, static::options())) {
-            $language = 'EN';
+            $language = static::defaultLanguage();
         }
 
         return static::localeFor($language);
@@ -115,5 +165,36 @@ class LanguagePreference
         $language = strtoupper($language);
 
         return static::LOCALE_MAP[$language] ?? 'en';
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function availableLanguageCodes(): array
+    {
+        $configured = static::settings()->available_languages;
+        $supported = array_keys(static::allOptions());
+
+        if (! is_array($configured)) {
+            return $supported;
+        }
+
+        $available = collect($configured)
+            ->map(fn ($code) => strtoupper(trim((string) $code)))
+            ->filter(fn ($code) => in_array($code, $supported, true))
+            ->unique()
+            ->values()
+            ->all();
+
+        return $available !== [] ? $available : ['EN'];
+    }
+
+    private static function settingsTableExists(): bool
+    {
+        try {
+            return Schema::hasTable('language_settings');
+        } catch (Throwable) {
+            return false;
+        }
     }
 }

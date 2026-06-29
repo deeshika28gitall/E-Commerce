@@ -6,17 +6,28 @@ use App\Models\Concerns\Translatable;
 use App\Support\CouponOfferImageStorage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
+use App\Models\User;
 
 class CouponOffer extends Model
 {
     use Translatable;
+
+    public const DISCOUNT_PERCENTAGE = 'percentage';
+    public const DISCOUNT_FIXED = 'fixed';
+    public const DISCOUNT_FREE_SHIPPING = 'free_shipping';
 
     protected $fillable = [
         'title',
         'subtitle',
         'coupon_code',
         'discount_text',
+        'discount_type',
+        'discount_value',
+        'minimum_order_amount',
+        'maximum_discount_amount',
         'button_text',
         'button_link',
         'image_path',
@@ -25,6 +36,12 @@ class CouponOffer extends Model
         'is_active',
         'show_on_homepage',
         'display_order',
+        'total_usage_limit',
+        'per_user_usage_limit',
+        'first_order_only',
+        'free_shipping_coupon',
+        'product_ids',
+        'category_ids',
     ];
 
     public function getTitleAttribute(mixed $value): mixed
@@ -52,10 +69,66 @@ class CouponOffer extends Model
         return [
             'start_date' => 'date',
             'end_date' => 'date',
+            'discount_value' => 'decimal:2',
+            'minimum_order_amount' => 'decimal:2',
+            'maximum_discount_amount' => 'decimal:2',
             'is_active' => 'boolean',
             'show_on_homepage' => 'boolean',
             'display_order' => 'integer',
+            'total_usage_limit' => 'integer',
+            'per_user_usage_limit' => 'integer',
+            'first_order_only' => 'boolean',
+            'free_shipping_coupon' => 'boolean',
+            'product_ids' => 'array',
+            'category_ids' => 'array',
         ];
+    }
+
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class, 'coupon_offer_id');
+    }
+
+    public function normalizedCode(): string
+    {
+        return Str::upper(trim((string) $this->coupon_code));
+    }
+
+    public static function discountTypes(): array
+    {
+        return [
+            self::DISCOUNT_PERCENTAGE => 'Percentage discount',
+            self::DISCOUNT_FIXED => 'Fixed amount discount',
+            self::DISCOUNT_FREE_SHIPPING => 'Free shipping',
+        ];
+    }
+
+    public function isFreeShippingCoupon(): bool
+    {
+        return $this->free_shipping_coupon || $this->discount_type === self::DISCOUNT_FREE_SHIPPING;
+    }
+
+    public function getUsedCountAttribute(): int
+    {
+        return Order::query()
+            ->where(function (Builder $query): void {
+                $query->where('coupon_offer_id', $this->id)
+                    ->orWhereRaw('UPPER(coupon_code) = ?', [$this->normalizedCode()]);
+            })
+            ->where('order_status', '!=', Order::STATUS_CANCELLED)
+            ->count();
+    }
+
+    public function usageCountForUser(User $user): int
+    {
+        return Order::query()
+            ->where('user_id', $user->id)
+            ->where(function (Builder $query): void {
+                $query->where('coupon_offer_id', $this->id)
+                    ->orWhereRaw('UPPER(coupon_code) = ?', [$this->normalizedCode()]);
+            })
+            ->where('order_status', '!=', Order::STATUS_CANCELLED)
+            ->count();
     }
 
     public function scopeHomepageSlider(Builder $query): Builder
@@ -87,6 +160,15 @@ class CouponOffer extends Model
 
     protected static function booted(): void
     {
+        static::saving(function (self $offer): void {
+            $offer->coupon_code = $offer->normalizedCode();
+
+            if ($offer->discount_type === self::DISCOUNT_FREE_SHIPPING) {
+                $offer->free_shipping_coupon = true;
+                $offer->discount_value = 0;
+            }
+        });
+
         static::updated(function (self $offer): void {
             if ($offer->wasChanged('image_path')) {
                 CouponOfferImageStorage::delete($offer->getOriginal('image_path'));

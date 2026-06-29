@@ -22,8 +22,10 @@ class ContactEnquiryAcknowledgementNotification extends Notification
 
     public function toMail(object $notifiable): MailMessage
     {
+        $company = app(\App\Services\CompanyProfileService::class);
+
         return (new MailMessage)
-            ->subject('We received your Aaranya enquiry')
+            ->subject('We received your ' . $company->name() . ' enquiry')
             ->greeting('Thank you, ' . $this->enquiry->name)
             ->line('Your enquiry has been submitted successfully.')
             ->line('Our team will review your message and get back to you soon.')

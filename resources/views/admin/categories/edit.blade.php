@@ -45,7 +45,6 @@
             'removeName' => 'hero_image_remove',
             'currentValue' => $currentHeroImage,
             'urlValue' => $heroImageUrl,
-            'help' => 'Upload an image or paste a direct image URL.',
         ])
 
         <div class="admin-form-actions">

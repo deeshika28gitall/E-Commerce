@@ -22,9 +22,16 @@ class Product extends Model
         'long_description',
         'collection_type',
         'collection_type_slug',
+        'sku',
+        'barcode',
         'price',
         'sale_price',
         'stock',
+        'stock_quantity',
+        'low_stock_threshold',
+        'track_inventory',
+        'allow_backorder',
+        'is_out_of_stock',
         'main_image',
         'gallery_images',
         'status',
@@ -42,6 +49,11 @@ class Product extends Model
         return [
             'price' => 'decimal:2',
             'sale_price' => 'decimal:2',
+            'stock_quantity' => 'integer',
+            'low_stock_threshold' => 'integer',
+            'track_inventory' => 'boolean',
+            'allow_backorder' => 'boolean',
+            'is_out_of_stock' => 'boolean',
             'gallery_images' => 'array',
             'show_trending' => 'boolean',
             'show_new_arrival' => 'boolean',
@@ -75,6 +87,11 @@ class Product extends Model
     public function wishlistItems(): HasMany
     {
         return $this->hasMany(WishlistItem::class);
+    }
+
+    public function inventoryLogs(): HasMany
+    {
+        return $this->hasMany(InventoryLog::class);
     }
 
     public function approvedReviews(): HasMany
@@ -166,9 +183,26 @@ class Product extends Model
             ->where('is_active', true)
             ->sum('stock_quantity');
 
-        if ((int) $this->stock !== $totalStock) {
-            $this->forceFill(['stock' => $totalStock])->saveQuietly();
+        if ((int) $this->stock !== $totalStock || (int) $this->stock_quantity !== $totalStock || (bool) $this->is_out_of_stock !== ($totalStock <= 0)) {
+            $this->forceFill([
+                'stock' => $totalStock,
+                'stock_quantity' => $totalStock,
+                'is_out_of_stock' => $totalStock <= 0,
+            ])->saveQuietly();
         }
+    }
+
+    public function stockStatusLabel(): string
+    {
+        if ($this->is_out_of_stock || (int) $this->stock_quantity <= 0) {
+            return 'Out of Stock';
+        }
+
+        if ((int) $this->stock_quantity <= (int) $this->low_stock_threshold) {
+            return 'Low Stock';
+        }
+
+        return 'In Stock';
     }
 
     public static function resolveImageUrl(mixed $value): ?string

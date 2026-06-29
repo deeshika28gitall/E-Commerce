@@ -93,7 +93,7 @@
                                 {{ $review->is_approved ? 'Approved' : 'Pending' }}
                             </span>
                         </td>
-                        <td>{{ $review->created_at->format('d M Y') }}</td>
+                        <td>{{ ist_datetime($review->created_at) }}</td>
                         <td>
                             <div class="admin-action-icons admin-actions-cell">
                                 <a

@@ -21,6 +21,7 @@ class OrderNotificationService
                 'event' => $event,
                 'subjectLine' => $this->subject($order, $event),
                 'messageLine' => $this->message($event),
+                'company' => app(CompanyProfileService::class)->current(),
             ], function ($message) use ($order, $event): void {
                 $message->to($order->customer_email, $order->customer_name)
                     ->subject($this->subject($order, $event));
@@ -37,11 +38,11 @@ class OrderNotificationService
     private function subject(Order $order, string $event): string
     {
         return match ($event) {
-            'placed' => 'Your Aaranya order has been placed',
-            'shipped' => 'Your Aaranya order has shipped',
-            'delivered' => 'Your Aaranya order has been delivered',
-            'cancelled' => 'Your Aaranya order has been cancelled',
-            default => 'Aaranya order update',
+            'placed' => 'Your ' . $this->companyName() . ' order has been placed',
+            'shipped' => 'Your ' . $this->companyName() . ' order has shipped',
+            'delivered' => 'Your ' . $this->companyName() . ' order has been delivered',
+            'cancelled' => 'Your ' . $this->companyName() . ' order has been cancelled',
+            default => $this->companyName() . ' order update',
         } . ' - ' . $order->order_number;
     }
 
@@ -54,5 +55,10 @@ class OrderNotificationService
             'cancelled' => 'Your order has been cancelled as requested.',
             default => 'Your order status has been updated.',
         };
+    }
+
+    private function companyName(): string
+    {
+        return app(CompanyProfileService::class)->name();
     }
 }

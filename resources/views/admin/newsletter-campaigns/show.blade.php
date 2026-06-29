@@ -34,7 +34,7 @@
         </article>
         <article class="newsletter-campaign-summary-item">
             <span class="admin-detail-label">Sent at</span>
-            <strong class="admin-detail-value">{{ $campaign->sent_at?->format('d M Y, h:i A') ?? '-' }}</strong>
+            <strong class="admin-detail-value">{{ ist_datetime($campaign->sent_at) }}</strong>
         </article>
     </div>
 
@@ -93,7 +93,7 @@
                                         <td><strong>{{ $log->email }}</strong></td>
                                         <td><span class="admin-badge {{ $log->status === 'sent' ? 'admin-badge-dark' : '' }}">{{ ucfirst($log->status) }}</span></td>
                                         <td>{{ $log->error_message ? \Illuminate\Support\Str::limit($log->error_message, 80) : '-' }}</td>
-                                        <td>{{ $log->sent_at?->format('d M Y, h:i A') ?? '-' }}</td>
+                                        <td>{{ ist_datetime($log->sent_at) }}</td>
                                     </tr>
                                 @empty
                                     <tr>

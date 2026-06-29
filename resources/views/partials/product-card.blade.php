@@ -40,18 +40,21 @@
     $discount = $hasSale && $originalPrice > 0
         ? (int) round((($originalPrice - $displayPrice) / $originalPrice) * 100)
         : null;
-    $stock = (int) data_get($product, 'stock', 1);
-    $stockLabel = $stock > 0 ? __('storefront.home.in_stock') : __('storefront.home.out_of_stock');
+    $stock = (int) data_get($product, 'stock_quantity', data_get($product, 'stock', 1));
     $reviewCount = (int) data_get($product, 'approved_reviews_count', 0);
     $averageRating = data_get($product, 'approved_reviews_average_rating');
     $hasReviewRating = is_numeric($averageRating) && $reviewCount > 0;
     $rating = $hasReviewRating ? number_format((float) $averageRating, 1) : null;
     $fallbackLetter = strtoupper(mb_substr(trim($title), 0, 1));
     $topBadge = $sectionBadge ?: ($badge ?: ($discount ? $discount . '% off' : null));
-    $isOutOfStock = $stock < 1;
+    $isProductPurchasable = ! data_get($product, 'track_inventory', true)
+        || data_get($product, 'allow_backorder', false)
+        || $stock > 0;
+    $isOutOfStock = ! $isProductPurchasable;
+    $stockLabel = $isOutOfStock ? __('storefront.home.out_of_stock') : __('storefront.home.in_stock');
     $isWishlisted = auth()->check() && in_array((int) $product->id, $wishlistProductIds ?? [], true);
     $firstVariant = collect(data_get($product, 'variants', []))
-        ->filter(fn ($variant) => (int) data_get($variant, 'is_active', true) && (int) data_get($variant, 'stock_quantity', 0) > 0)
+        ->filter(fn ($variant) => method_exists($variant, 'isPurchasable') ? $variant->isPurchasable() : ((int) data_get($variant, 'is_active', true) && (! data_get($variant, 'track_inventory', true) || data_get($variant, 'allow_backorder', false) || (int) data_get($variant, 'stock_quantity', 0) > 0)))
         ->sortBy(fn ($variant) => [data_get($variant, 'sort_order', 0), data_get($variant, 'id', 0)])
         ->first();
     $fallbackVariant = $firstVariant ?: collect(data_get($product, 'variants', []))
@@ -66,7 +69,7 @@
             @if ($topBadge)
                 <span class="badge product-badge">{{ $topBadge }}</span>
             @endif
-            <span class="badge stock-badge {{ $stock > 0 ? 'in-stock' : 'out-stock' }}">{{ $stockLabel }}</span>
+            <span class="badge stock-badge {{ ! $isOutOfStock ? 'in-stock' : 'out-stock' }}">{{ $stockLabel }}</span>
             @if ($image)
                 <img
                     src="{{ $image }}"

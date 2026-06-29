@@ -21,17 +21,18 @@ class CustomerResetPasswordNotification extends Notification
 
     public function toMail(object $notifiable): MailMessage
     {
+        $company = app(\App\Services\CompanyProfileService::class);
         $resetUrl = route('password.reset', [
             'token' => $this->token,
             'email' => $notifiable->getEmailForPasswordReset(),
         ]);
 
         return (new MailMessage)
-            ->subject('Reset your Aaranya password')
+            ->subject('Reset your ' . $company->name() . ' password')
             ->view('emails.customer-password-reset', [
                 'resetUrl' => $resetUrl,
                 'notifiable' => $notifiable,
-                'appName' => config('app.name', 'Aaranya'),
+                'appName' => $company->name(),
                 'expires' => (int) config('auth.passwords.users.expire', 60),
             ]);
     }

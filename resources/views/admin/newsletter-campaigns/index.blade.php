@@ -36,7 +36,7 @@
                         <td>{{ $campaign->total_recipients }}</td>
                         <td>{{ $campaign->sent_count }}</td>
                         <td>{{ $campaign->failed_count }}</td>
-                        <td>{{ $campaign->sent_at?->format('d M Y, h:i A') ?? '-' }}</td>
+                        <td>{{ ist_datetime($campaign->sent_at) }}</td>
                         <td class="text-end">
                             <div class="admin-actions-cell admin-action-icons newsletter-campaign-actions" role="group" aria-label="Campaign actions">
                                 <a

@@ -1,22 +1,15 @@
-@extends('layouts.app')
+@extends('layouts.account')
 
 @section('page_title', 'My Wishlist | Aaranya Fashion')
 @section('meta_description', 'View and manage your saved Aaranya wishlist products.')
 
-@section('content')
-<section class="container py-5">
-    <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
-        <div>
-            <span class="section-kicker">Account</span>
-            <h1 class="section-title mb-0">My Wishlist</h1>
-            <p class="meta-note mb-0 mt-2">Saved styles you can revisit, remove, or move to cart.</p>
-        </div>
-        <div class="d-flex flex-wrap gap-2">
-            <a href="{{ route('account.profile') }}" class="btn btn-outline-dark rounded-pill px-4">Profile</a>
-            <a href="{{ route('account.orders') }}" class="btn btn-outline-dark rounded-pill px-4">Orders</a>
-        </div>
-    </div>
+@section('account_title', 'My Wishlist')
+@section('account_description', 'Saved styles you can revisit, remove, or move to cart.')
+@section('account_actions')
+    <a href="{{ route('account.orders') }}" class="btn btn-outline-dark rounded-pill px-4">Orders</a>
+@endsection
 
+@section('account_content')
     @if ($items->isNotEmpty())
         <div class="wishlist-grid">
             @foreach ($items as $item)
@@ -109,12 +102,11 @@
             </div>
         @endif
     @else
-        <div class="soft-card p-4 p-lg-5 text-center">
+        <div class="account-card account-empty-state text-center">
             <span class="section-kicker d-block mb-2">Wishlist</span>
             <h2 class="section-title mb-3">Your wishlist is empty</h2>
             <p class="meta-note mb-4">Hover over product cards and tap the heart to save styles for later.</p>
             <a href="{{ route('home') }}" class="btn btn-brand rounded-pill px-4">Start shopping</a>
         </div>
     @endif
-</section>
 @endsection
