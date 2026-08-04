@@ -18,21 +18,21 @@
     <input type="hidden" name="{{ $removeName }}" value="0" data-cms-remove-flag>
 
     <div class="cms-image-block">
-        <label class="form-label" for="{{ $inputId }}-url">{{ $label }} URL</label>
+        <label class="form-label" for="{{ $inputId }}-url">{{ $urlLabel ?? ($label . ' URL') }}</label>
         <input
             id="{{ $inputId }}-url"
             type="text"
             class="form-control"
             name="{{ $fieldName }}"
             value="{{ $urlValue }}"
-            placeholder="Paste an image URL"
+            placeholder="{{ $urlPlaceholder ?? 'Paste an image URL' }}"
             data-cms-image-url
             data-preview-kind="url"
         >
 
         <div class="cms-image-preview-wrap" data-cms-url-preview-wrap @unless($urlPreviewVisible) hidden @endunless>
             <div class="cms-image-preview-header">
-                <span class="cms-image-control-label">URL Preview</span>
+                <span class="cms-image-control-label">{{ $urlPreviewLabel ?? 'URL Preview' }}</span>
             </div>
             <div class="cms-preview-wrapper">
                 <img
@@ -47,7 +47,7 @@
     </div>
 
     <div class="cms-image-block">
-        <label class="form-label" for="{{ $inputId }}-file">{{ $label }} upload</label>
+        <label class="form-label" for="{{ $inputId }}-file">{{ $uploadLabel ?? ($label . ' upload') }}</label>
         <input
             id="{{ $inputId }}-file"
             type="file"
@@ -60,7 +60,7 @@
 
         <div class="cms-image-preview-wrap" data-cms-upload-preview-wrap @unless($uploadPreviewVisible) hidden @endunless>
             <div class="cms-image-preview-header">
-                <span class="cms-image-control-label">Upload Preview</span>
+                <span class="cms-image-control-label">{{ $uploadPreviewLabel ?? 'Upload Preview' }}</span>
             </div>
             <div class="cms-preview-wrapper">
                 <img

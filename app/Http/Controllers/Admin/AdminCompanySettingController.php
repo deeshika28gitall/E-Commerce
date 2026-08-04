@@ -34,6 +34,7 @@ class AdminCompanySettingController extends Controller
         }
 
         $payload['phone_number'] = $payload['primary_phone_number'] ?? null;
+
         $payload['whatsapp_number'] = $payload['primary_whatsapp_number'] ?? null;
 
         if ($request->hasFile('logo')) {

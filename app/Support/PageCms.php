@@ -558,6 +558,7 @@ class PageCms
                         'defaults' => [
                             'title' => config('app.name', 'Aaranya'),
                             'short_description' => 'Elevated ethnic and contemporary fashion for men and women, curated for festive moments, weddings, workdays, and weekend edits.',
+                            'image_url' => null,
                             'badge_text' => 'Premium Indian fashion',
                             'extra_data' => [
                                 'trust_badges' => ['Secure payments', 'Fast dispatch', 'Easy returns'],

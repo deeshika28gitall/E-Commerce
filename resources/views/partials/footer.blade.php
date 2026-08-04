@@ -116,7 +116,16 @@
         <hr class="border-light-subtle my-4">
         <div class="d-flex flex-column flex-md-row justify-content-between gap-2 small">
             <span>&copy; {{ date('Y') }} {{ $company->company_name ?? config('app.name', 'Aaranya') }}. All rights reserved.</span>
-            <span>Fashion storefront phase 1 build.</span>
+            @if (!empty($footerBrand['image_url']) && \App\Support\PageCms::imageUrl($footerBrand['image_url']))
+                <img
+                    src="{{ \App\Support\PageCms::imageUrl($footerBrand['image_url']) }}"
+                    alt="{{ $company->company_name ?? config('app.name', 'Aaranya') }} — developer branding"
+                    class="footer-dev-brand-logo"
+                >
+            @else
+                <span>Fashion storefront phase 1 build.</span>
+            @endif
+
         </div>
     </div>
 </footer>

@@ -103,6 +103,11 @@
                                     'inputId' => $sectionKey . '-image',
                                     'currentValue' => $fieldValue($sectionData, 'image_url'),
                                     'urlValue' => old('section_key', $openSection) === $sectionKey ? old('image_url', \Illuminate\Support\Str::startsWith((string) $fieldValue($sectionData, 'image_url'), ['http://', 'https://']) ? $fieldValue($sectionData, 'image_url') : '') : (\Illuminate\Support\Str::startsWith((string) $fieldValue($sectionData, 'image_url'), ['http://', 'https://']) ? $fieldValue($sectionData, 'image_url') : ''),
+                                    'urlLabel' => ($pageKey === 'footer' && $sectionKey === 'brand') ? 'Developer Branding Image URL' : null,
+                                    'uploadLabel' => ($pageKey === 'footer' && $sectionKey === 'brand') ? 'Developer Branding Image Upload' : null,
+                                    'urlPreviewLabel' => ($pageKey === 'footer' && $sectionKey === 'brand') ? 'Developer Branding Preview' : null,
+                                    'uploadPreviewLabel' => ($pageKey === 'footer' && $sectionKey === 'brand') ? 'Developer Branding Preview' : null,
+                                    'urlPlaceholder' => ($pageKey === 'footer' && $sectionKey === 'brand') ? 'Paste developer branding image URL' : null,
                                 ])
                             @endif
                             @if ($fieldVisible('background_image_url'))
